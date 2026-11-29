@@ -10,6 +10,7 @@ import type {
   UpdateApplyResult,
   UpdateCheckResult,
 } from '../types/sky';
+import { setHostLocale } from '../i18n';
 
 export interface ExportSaveResult {
   status: 'saved';
@@ -53,6 +54,9 @@ function applyHostContext(ctx: McpUiHostContext | undefined): void {
   }
   if (ctx.styles?.variables) {
     applyHostStyleVariables(ctx.styles.variables);
+  }
+  if (typeof ctx.locale === 'string') {
+    setHostLocale(ctx.locale);
   }
 }
 
@@ -297,7 +301,7 @@ export async function createTransport(
     return createHttpTransport();
   }
 
-  const app = new App({ name: 'TokenStar', version: '0.1.3' }, {}, { autoResize: true });
+  const app = new App({ name: 'TokenStar', version: '0.1.4' }, {}, { autoResize: true });
   app.onhostcontextchanged = (ctx) => {
     applyHostContext(ctx);
   };

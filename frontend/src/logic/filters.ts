@@ -1,4 +1,5 @@
 import type { ConversationStar, StarFilterState } from '../types/sky';
+import { getCurrentLocale, type Locale } from '../i18n';
 import { getEffectiveRequests, starHasActivityOnDate } from './metrics';
 import type { StarNode, SubagentCluster } from './starLayout';
 
@@ -9,12 +10,14 @@ export function getDisplayTitle(
   star: ConversationStar,
   index: number,
   privacyMode: boolean,
+  locale: Locale = getCurrentLocale(),
 ): string {
   if (!privacyMode) {
     return star.title;
   }
   const oneBased = Math.max(1, index + 1);
-  return `星体 #${String(oneBased).padStart(3, '0')}`;
+  const pad = String(oneBased).padStart(3, '0');
+  return locale === 'zh' ? `星体 #${pad}` : `Star #${pad}`;
 }
 
 /**

@@ -1,6 +1,7 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { resetHostLocale } from '../i18n';
 import type {
   ConversationStar,
   SkyDataResponse,
@@ -139,6 +140,8 @@ describe('TopBar, StarHeatmap, UsageTables, StatsTab & App Integration', () => {
   let root: Root;
 
   beforeEach(() => {
+    vi.spyOn(window.navigator, 'language', 'get').mockReturnValue('zh-CN');
+    vi.spyOn(window.navigator, 'languages', 'get').mockReturnValue(['zh-CN']);
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
       () => makeMockCanvasContext() as unknown as RenderingContext,
     );
@@ -157,6 +160,7 @@ describe('TopBar, StarHeatmap, UsageTables, StatsTab & App Integration', () => {
     container.remove();
     vi.useRealTimers();
     vi.restoreAllMocks();
+    resetHostLocale();
   });
 
   it('renders TopBar controls, toggles modes, and shows non-blocking warnings popover', () => {

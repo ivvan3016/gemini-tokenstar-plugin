@@ -5,6 +5,7 @@ import {
   getAvailableYears,
   type HeatmapCell,
 } from '../../logic/metrics';
+import { useI18n, type Locale } from '../../i18n';
 import { formatTokenCount } from '../sky/DetailDrawer';
 
 export interface StarHeatmapProps {
@@ -15,23 +16,30 @@ export interface StarHeatmapProps {
   onHighlightDateInSky: (date: string) => void;
 }
 
-const WEEKDAY_LABELS: Array<{ row: number; label: string }> = [
-  { row: 1, label: '一' },
-  { row: 3, label: '三' },
-  { row: 5, label: '五' },
-];
+const WEEKDAY_NAMES: Record<Locale, readonly [string, string, string, string, string, string, string]> = {
+  zh: ['日', '一', '二', '三', '四', '五', '六'],
+  en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+};
+const VISIBLE_WEEKDAY_ROWS = new Set<number>([1, 3, 5]);
 
-const HEATMAP_LEVEL_LABELS = ['无记录', '微光', '星云', '银辉', '鎏金'] as const;
+const HEATMAP_LEVEL_LABELS: Record<Locale, readonly [string, string, string, string, string]> = {
+  zh: ['无记录', '微光', '星云', '银辉', '鎏金'],
+  en: ['No activity', 'Faint glow', 'Nebula', 'Silver gleam', 'Golden flare'],
+};
 
 interface MonthLabel {
   weekIndex: number;
   label: string;
 }
 
-function buildMonthLabels(weeks: HeatmapCell[][]): MonthLabel[] {
+function buildMonthLabels(weeks: HeatmapCell[][], locale: Locale): MonthLabel[] {
   const labels: MonthLabel[] = [];
   let lastWeekIdx = -10;
-  let seenMonths = new Set<number>();
+  const seenMonths = new Set<number>();
+  const monthFormatter =
+    locale === 'en'
+      ? new Intl.DateTimeFormat('en-US', { month: 'short', timeZone: 'UTC' })
+      : null;
 
   weeks.forEach((week, weekIndex) => {
     const firstDayCell = week.find((c) => c.inYear && c.date.endsWith('-01'));
@@ -44,7 +52,10 @@ function buildMonthLabels(weeks: HeatmapCell[][]): MonthLabel[] {
     if (weekIndex - lastWeekIdx < 2 && labels.length > 0) return;
     seenMonths.add(monthNum);
     lastWeekIdx = weekIndex;
-    labels.push({ weekIndex, label: `${monthNum}月` });
+    const label = monthFormatter
+      ? monthFormatter.format(new Date(Date.UTC(2026, monthNum - 1, 1)))
+      : `${monthNum}月`;
+    labels.push({ weekIndex, label });
   });
 
   return labels;
@@ -58,6 +69,7 @@ export function StarHeatmap({
   onSelectDate,
   onHighlightDateInSky,
 }: StarHeatmapProps) {
+  const { locale, isZh, tr } = useI18n();
   const availableYears = useMemo(() => getAvailableYears(stars), [stars]);
   const [userYear, setUserYear] = useState<number | null>(null);
   const activeYear =
@@ -72,7 +84,7 @@ export function StarHeatmap({
 
   const hoveredCell = hoveredDate ? (grid.byDate[hoveredDate] ?? null) : null;
 
-  const monthLabels = useMemo(() => buildMonthLabels(grid.weeks), [grid.weeks]);
+  const monthLabels = useMemo(() => buildMonthLabels(grid.weeks, locale), [grid.weeks, locale]);
   const monthByWeek = useMemo(() => {
     const map = new Map<number, string>();
     for (const m of monthLabels) {
@@ -102,25 +114,61 @@ export function StarHeatmap({
     };
   }, [grid.days]);
 
-  const formatCellSummary = (cell: HeatmapCell) =>
-    `${cell.date} · ${cell.count} 次对话${cell.requestCount > cell.count ? `（${cell.requestCount} 次请求）` : ''} · ${formatTokenCount(cell.tokens)} Tokens`;
+  const formatCellSummary = (cell: HeatmapCell) => {
+    if (isZh) {
+      return `${cell.date} · ${cell.count} 次对话${cell.requestCount > cell.count ? `（${cell.requestCount} 次请求）` : ''} · ${formatTokenCount(cell.tokens)} Tokens`;
+    }
+    const convText = `${cell.count} ${cell.count === 1 ? 'conversation' : 'conversations'}`;
+    const reqText =
+      cell.requestCount > cell.count
+        ? ` (${cell.requestCount} ${cell.requestCount === 1 ? 'request' : 'requests'})`
+        : '';
+    return `${cell.date} · ${convText}${reqText} · ${formatTokenCount(cell.tokens)} Tokens`;
+  };
+
+  const weekdayNames = WEEKDAY_NAMES[locale];
+  const levelLabels = HEATMAP_LEVEL_LABELS[locale];
+  const weekdayAxisStyle = isZh ? undefined : { width: '28px' };
 
   return (
-    <section className="ts-panel ts-heatmap-section" aria-label="年度星光贡献热力图">
+    <section
+      className="ts-panel ts-heatmap-section"
+      aria-label={tr('年度星光贡献热力图', 'Annual starlight contribution heatmap')}
+    >
       <div className="ts-heatmap-header">
         <div className="ts-heatmap-title-group">
-          <h2 className="ts-section-title">年度星光贡献图</h2>
+          <h2 className="ts-section-title">{tr('年度星光贡献图', 'Annual Starlight Contributions')}</h2>
           <p className="ts-heatmap-subtitle">
-            {activeYear} 年 · <span className="ts-tabular">{yearConversations}</span> 次对话
-            {yearRequests > yearConversations && (
+            {isZh ? (
               <>
+                {activeYear} 年 · <span className="ts-tabular">{yearConversations}</span> 次对话
+                {yearRequests > yearConversations && (
+                  <>
+                    {' · '}
+                    <span className="ts-tabular">{yearRequests}</span> 次请求
+                  </>
+                )}
                 {' · '}
-                <span className="ts-tabular">{yearRequests}</span> 次请求
+                <span className="ts-tabular">{activeDaysInYear}</span> 活跃天 ·{' '}
+                <span className="ts-tabular">{formatTokenCount(yearTokens)}</span> Tokens
+              </>
+            ) : (
+              <>
+                {activeYear} · <span className="ts-tabular">{yearConversations}</span>{' '}
+                {yearConversations === 1 ? 'conversation' : 'conversations'}
+                {yearRequests > yearConversations && (
+                  <>
+                    {' · '}
+                    <span className="ts-tabular">{yearRequests}</span>{' '}
+                    {yearRequests === 1 ? 'request' : 'requests'}
+                  </>
+                )}
+                {' · '}
+                <span className="ts-tabular">{activeDaysInYear}</span>{' '}
+                {activeDaysInYear === 1 ? 'active day' : 'active days'} ·{' '}
+                <span className="ts-tabular">{formatTokenCount(yearTokens)}</span> Tokens
               </>
             )}
-            {' · '}
-            <span className="ts-tabular">{activeDaysInYear}</span> 活跃天 ·{' '}
-            <span className="ts-tabular">{formatTokenCount(yearTokens)}</span> Tokens
           </p>
         </div>
 
@@ -132,21 +180,21 @@ export function StarHeatmap({
                 className="ts-accent-btn"
                 onClick={() => onHighlightDateInSky(selectedDate)}
               >
-                ✦ 在星空页高亮这一天
+                {tr('✦ 在星空页高亮这一天', '✦ Highlight This Day in Sky')}
               </button>
               <button
                 type="button"
                 className="ts-ghost-btn"
                 onClick={() => onSelectDate(null)}
-                aria-label="取消日期筛选"
+                aria-label={tr('取消日期筛选', 'Clear date filter')}
               >
-                清除 ({selectedDate})
+                {tr(`清除 (${selectedDate})`, `Clear (${selectedDate})`)}
               </button>
             </div>
           )}
 
           {availableYears.length <= 6 ? (
-            <div className="ts-year-chips" role="group" aria-label="选择年份">
+            <div className="ts-year-chips" role="group" aria-label={tr('选择年份', 'Select year')}>
               {availableYears.map((year) => (
                 <button
                   key={year}
@@ -161,14 +209,14 @@ export function StarHeatmap({
             </div>
           ) : (
             <select
-              aria-label="选择年份"
+              aria-label={tr('选择年份', 'Select year')}
               className="ts-select"
               value={activeYear}
               onChange={(e) => setUserYear(Number(e.target.value))}
             >
               {availableYears.map((year) => (
                 <option key={year} value={year}>
-                  {year} 年
+                  {isZh ? `${year} 年` : year}
                 </option>
               ))}
             </select>
@@ -184,7 +232,10 @@ export function StarHeatmap({
           </div>
         ) : (
           <div className="ts-heatmap-hint">
-            悬停格子查看当日实际请求消耗，点击任意日期可联动筛选下方列表与高亮星空。
+            {tr(
+              '悬停格子查看当日实际请求消耗，点击任意日期可联动筛选下方列表与高亮星空。',
+              "Hover a cell to inspect that day's request usage, or click any date to filter the tables below and highlight it in Sky.",
+            )}
           </div>
         )}
       </div>
@@ -196,7 +247,7 @@ export function StarHeatmap({
         >
           {/* Month axis */}
           <div className="ts-heatmap-months" aria-hidden="true">
-            <div className="ts-heatmap-axis-spacer" />
+            <div className="ts-heatmap-axis-spacer" style={weekdayAxisStyle} />
             <div className="ts-heatmap-months-row">
               {grid.weeks.map((_week, wIdx) => (
                 <div key={wIdx} className="ts-heatmap-month-slot">
@@ -208,19 +259,20 @@ export function StarHeatmap({
 
           <div className="ts-heatmap-body">
             {/* Weekday axis */}
-            <div className="ts-heatmap-weekdays" aria-hidden="true">
-              {Array.from({ length: 7 }, (_, row) => {
-                const found = WEEKDAY_LABELS.find((item) => item.row === row);
-                return (
-                  <div key={row} className="ts-heatmap-weekday-label">
-                    {found ? found.label : ''}
-                  </div>
-                );
-              })}
+            <div className="ts-heatmap-weekdays" aria-hidden="true" style={weekdayAxisStyle}>
+              {Array.from({ length: 7 }, (_, row) => (
+                <div key={row} className="ts-heatmap-weekday-label">
+                  {VISIBLE_WEEKDAY_ROWS.has(row) ? weekdayNames[row] : ''}
+                </div>
+              ))}
             </div>
 
             {/* 52/53 weeks x 7 days grid */}
-            <div className="ts-heatmap-weeks" role="grid" aria-label={`${activeYear} 年每日消耗矩阵`}>
+            <div
+              className="ts-heatmap-weeks"
+              role="grid"
+              aria-label={tr(`${activeYear} 年每日消耗矩阵`, `${activeYear} daily usage matrix`)}
+            >
               {grid.weeks.map((week, wIdx) => (
                 <div key={wIdx} className="ts-heatmap-week-col">
                   {week.map((cell) => {
@@ -262,17 +314,17 @@ export function StarHeatmap({
       </div>
 
       <div className="ts-heatmap-footer">
-        <span className="ts-heatmap-legend-text">星等强度</span>
-        <div className="ts-heatmap-legend" aria-label="热力图图例">
-          <span>少</span>
+        <span className="ts-heatmap-legend-text">{tr('星等强度', 'Intensity')}</span>
+        <div className="ts-heatmap-legend" aria-label={tr('热力图图例', 'Heatmap legend')}>
+          <span>{tr('少', 'Less')}</span>
           {([0, 1, 2, 3, 4] as const).map((lvl) => (
             <span
               key={lvl}
               className={`ts-heatmap-cell is-legend level-${lvl}`}
-              title={HEATMAP_LEVEL_LABELS[lvl]}
+              title={levelLabels[lvl]}
             />
           ))}
-          <span>多</span>
+          <span>{tr('多', 'More')}</span>
         </div>
       </div>
     </section>

@@ -1,6 +1,7 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { resetHostLocale } from '../i18n';
 import type { ConversationStar, RequestStar } from '../types/sky';
 import { buildSubagentClusters, computeStarPositions } from '../logic/starLayout';
 import {
@@ -144,8 +145,14 @@ function makeMockCanvasContext() {
 }
 
 describe('StarCanvas pure geometry & exportSkyPng', () => {
+  beforeEach(() => {
+    vi.spyOn(window.navigator, 'language', 'get').mockReturnValue('zh-CN');
+    vi.spyOn(window.navigator, 'languages', 'get').mockReturnValue(['zh-CN']);
+  });
+
   afterEach(() => {
     vi.restoreAllMocks();
+    resetHostLocale();
   });
 
   it('generates deterministic dust stars within 180-260 and builds Prim MST intra-conversation constellations', () => {
@@ -752,6 +759,8 @@ describe('SkyTab, DetailDrawer & PlaybackBar components', () => {
   let root: Root;
 
   beforeEach(() => {
+    vi.spyOn(window.navigator, 'language', 'get').mockReturnValue('zh-CN');
+    vi.spyOn(window.navigator, 'languages', 'get').mockReturnValue(['zh-CN']);
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
       () => makeMockCanvasContext() as unknown as RenderingContext,
     );
@@ -769,6 +778,7 @@ describe('SkyTab, DetailDrawer & PlaybackBar components', () => {
     });
     container.remove();
     vi.restoreAllMocks();
+    resetHostLocale();
   });
 
   it('renders observatory empty state when stars list is empty', () => {

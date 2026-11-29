@@ -13,11 +13,13 @@ import {
 } from '../../logic/metrics';
 import { getModelSpectralColor } from '../../logic/starLayout';
 import {
-  CELESTIAL_META,
   CELESTIAL_ORDER,
   CelestialEmblem,
+  formatDateTimeRange,
   formatTokenCount,
+  getCelestialMeta,
 } from '../sky/DetailDrawer';
+import { useI18n } from '../../i18n';
 
 export type UsageSubTab = 'conversations' | 'requests' | 'daily' | 'models';
 type SortKey = 'time' | 'tokens' | 'cache' | 'turns' | 'tools';
@@ -62,16 +64,18 @@ function compareConversationStartAsc(a: ConversationStar, b: ConversationStar): 
 }
 
 function BreakdownCell({
+  label,
   inputTokens,
   cacheReadTokens,
   outputTokens,
 }: {
+  label: string;
   inputTokens: number;
   cacheReadTokens: number;
   outputTokens: number;
 }) {
   return (
-    <td data-label="明细" className="ts-tabular ts-cell-breakdown">
+    <td data-label={label} className="ts-tabular ts-cell-breakdown">
       <span className="ts-breakdown-values">
         <span title="Input">{formatTokenCount(inputTokens)}</span>
         <span className="ts-sep">/</span>
@@ -94,6 +98,7 @@ export function UsageTables({
   onLocateStar,
   onHighlightDateInSky,
 }: UsageTablesProps) {
+  const { locale, isZh, tr } = useI18n();
   const [subTab, setSubTab] = useState<UsageSubTab>('conversations');
   const [query, setQuery] = useState('');
   const [celestialFilter, setCelestialFilter] = useState<CelestialType | ''>('');
@@ -101,6 +106,8 @@ export function UsageTables({
   const [sortKey, setSortKey] = useState<SortKey>('time');
   const [sortDir, setSortDir] = useState<SortDir>('desc');
   const [requestLimit, setRequestLimit] = useState<number>(REQUEST_PAGE_SIZE);
+
+  const celestialMeta = useMemo(() => getCelestialMeta(locale), [locale]);
 
   const rowRefs = useRef<Map<string, HTMLTableRowElement>>(new Map());
   const prevHighlightedRef = useRef<string | null>(null);
@@ -311,11 +318,25 @@ export function UsageTables({
   };
 
   const showFilterBar = subTab === 'conversations' || subTab === 'requests';
+  const celestialLabel = tr('天体', 'Celestial');
+  const effectiveTokensLabel = tr('有效 Token', 'Effective Tokens');
+  const breakdownLabel = tr('明细', 'Breakdown');
+  const toolsLabel = tr('工具', 'Tools');
+  const cacheHitLabel = tr('缓存命中率', 'Cache Hit');
+  const actionsLabel = tr('操作', 'Actions');
+  const locateLabel = tr('定位星体', 'Locate in Sky');
+  const convTimeLabel = selectedDate
+    ? tr('当日最近时间', 'Latest on Date')
+    : tr('最近时间', 'Latest Time');
+  const convTurnsLabel = selectedDate ? tr('当日请求', 'Day Requests') : tr('轮次', 'Turns');
 
   return (
-    <section className="ts-panel ts-tables-section" aria-label="多维度用量明细列表">
+    <section
+      className="ts-panel ts-tables-section"
+      aria-label={tr('多维度用量明细列表', 'Multi-dimensional usage details')}
+    >
       <div className="ts-tables-header">
-        <div className="ts-subtabs" role="tablist" aria-label="统计维度切换">
+        <div className="ts-subtabs" role="tablist" aria-label={tr('统计维度切换', 'Statistics view switcher')}>
           <button
             type="button"
             role="tab"
@@ -323,7 +344,7 @@ export function UsageTables({
             className={`ts-subtab-btn${subTab === 'conversations' ? ' is-active' : ''}`}
             onClick={() => setSubTab('conversations')}
           >
-            按对话 ({stars.length})
+            {tr(`按对话 (${stars.length})`, `By Conversation (${stars.length})`)}
           </button>
           <button
             type="button"
@@ -332,7 +353,10 @@ export function UsageTables({
             className={`ts-subtab-btn${subTab === 'requests' ? ' is-active' : ''}`}
             onClick={() => setSubTab('requests')}
           >
-            按请求明细 ({allRequestEntries.length})
+            {tr(
+              `按请求明细 (${allRequestEntries.length})`,
+              `By Request (${allRequestEntries.length})`,
+            )}
           </button>
           <button
             type="button"
@@ -341,7 +365,7 @@ export function UsageTables({
             className={`ts-subtab-btn${subTab === 'daily' ? ' is-active' : ''}`}
             onClick={() => setSubTab('daily')}
           >
-            按天汇总 ({dailySummaries.length})
+            {tr(`按天汇总 (${dailySummaries.length})`, `By Day (${dailySummaries.length})`)}
           </button>
           <button
             type="button"
@@ -350,7 +374,7 @@ export function UsageTables({
             className={`ts-subtab-btn${subTab === 'models' ? ' is-active' : ''}`}
             onClick={() => setSubTab('models')}
           >
-            按模型汇总 ({modelSummaries.length})
+            {tr(`按模型汇总 (${modelSummaries.length})`, `By Model (${modelSummaries.length})`)}
           </button>
         </div>
 
@@ -362,32 +386,37 @@ export function UsageTables({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={
-                privacyMode ? '搜索模型或实际日期（隐私模式）...' : '搜索对话标题、模型或实际日期...'
+                privacyMode
+                  ? tr(
+                      '搜索模型或实际日期（隐私模式）...',
+                      'Search model or local date (privacy mode)...',
+                    )
+                  : tr('搜索对话标题、模型或实际日期...', 'Search title, model, or local date...')
               }
-              aria-label="搜索对话列表"
+              aria-label={tr('搜索对话列表', 'Search usage list')}
             />
 
             <select
               className="ts-select"
-              aria-label="按天体类型筛选"
+              aria-label={tr('按天体类型筛选', 'Filter by celestial type')}
               value={celestialFilter}
               onChange={(e) => setCelestialFilter(e.target.value as CelestialType | '')}
             >
-              <option value="">全部天体</option>
+              <option value="">{tr('全部天体', 'All Celestials')}</option>
               {CELESTIAL_ORDER.map((t) => (
                 <option key={t} value={t}>
-                  {CELESTIAL_META[t].label}
+                  {celestialMeta[t].label}
                 </option>
               ))}
             </select>
 
             <select
               className="ts-select"
-              aria-label="按模型筛选"
+              aria-label={tr('按模型筛选', 'Filter by model')}
               value={modelFilter}
               onChange={(e) => setModelFilter(e.target.value)}
             >
-              <option value="">全部模型</option>
+              <option value="">{tr('全部模型', 'All Models')}</option>
               {availableModels.map((model) => (
                 <option key={model} value={model}>
                   {model}
@@ -397,11 +426,11 @@ export function UsageTables({
 
             {selectedDate && (
               <span className="ts-date-chip">
-                <span>日期: {selectedDate}</span>
+                <span>{tr(`日期: ${selectedDate}`, `Date: ${selectedDate}`)}</span>
                 <button
                   type="button"
                   className="ts-icon-close"
-                  aria-label="清除日期筛选"
+                  aria-label={tr('清除日期筛选', 'Clear date filter')}
                   onClick={onClearDateFilter}
                 >
                   ×
@@ -418,43 +447,55 @@ export function UsageTables({
           {filteredConversations.length === 0 ? (
             <div className="ts-empty-state">
               {stars.length === 0
-                ? '暂无可展示的对话记录。'
-                : '当前筛选条件下没有匹配的对话记录。'}
+                ? tr('暂无可展示的对话记录。', 'No conversation records available.')
+                : tr(
+                    '当前筛选条件下没有匹配的对话记录。',
+                    'No conversations match the current filters.',
+                  )}
             </div>
           ) : (
             <table className="ts-table ts-table--responsive">
               <thead>
                 <tr>
-                  <th scope="col" className="ts-col-static">对话标题</th>
+                  <th scope="col" className="ts-col-static">
+                    {tr('对话标题', 'Conversation')}
+                  </th>
                   <th scope="col">
                     <button
                       type="button"
                       className={`ts-sort-btn${conversationSortKey === 'time' ? ' is-active' : ''}`}
                       onClick={() => handleSort('time')}
                     >
-                      {selectedDate ? '当日最近时间' : '最近时间'}
+                      {convTimeLabel}
                       {renderSortIndicator('time', conversationSortKey)}
                     </button>
                   </th>
-                  <th scope="col" className="ts-col-static">天体</th>
-                  <th scope="col" className="ts-col-static">主模型</th>
+                  <th scope="col" className="ts-col-static">
+                    {celestialLabel}
+                  </th>
+                  <th scope="col" className="ts-col-static">
+                    {tr('主模型', 'Primary Model')}
+                  </th>
                   <th scope="col">
                     <button
                       type="button"
                       className={`ts-sort-btn${conversationSortKey === 'tokens' ? ' is-active' : ''}`}
                       onClick={() => handleSort('tokens')}
                     >
-                      有效 Token{renderSortIndicator('tokens', conversationSortKey)}
+                      {effectiveTokensLabel}
+                      {renderSortIndicator('tokens', conversationSortKey)}
                     </button>
                   </th>
-                  <th scope="col" className="ts-col-static">Input / Cache / Output</th>
+                  <th scope="col" className="ts-col-static">
+                    Input / Cache / Output
+                  </th>
                   <th scope="col">
                     <button
                       type="button"
                       className={`ts-sort-btn${conversationSortKey === 'turns' ? ' is-active' : ''}`}
                       onClick={() => handleSort('turns')}
                     >
-                      {selectedDate ? '当日请求' : '轮次'}
+                      {convTurnsLabel}
                       {renderSortIndicator('turns', conversationSortKey)}
                     </button>
                   </th>
@@ -464,20 +505,25 @@ export function UsageTables({
                       className={`ts-sort-btn${conversationSortKey === 'tools' ? ' is-active' : ''}`}
                       onClick={() => handleSort('tools')}
                     >
-                      工具{renderSortIndicator('tools', conversationSortKey)}
+                      {toolsLabel}
+                      {renderSortIndicator('tools', conversationSortKey)}
                     </button>
                   </th>
-                  <th scope="col" className="ts-col-static">操作</th>
+                  <th scope="col" className="ts-col-static">
+                    {actionsLabel}
+                  </th>
                 </tr>
               </thead>
               <tbody>
                 {filteredConversations.map(({ star, metrics }) => {
                   const starIdx = chronologicalIndexById.get(star.id) ?? 0;
-                  const title = getDisplayTitle(star, starIdx, privacyMode);
-                  const meta = CELESTIAL_META[star.celestial_type];
+                  const title = getDisplayTitle(star, starIdx, privacyMode, locale);
+                  const meta = celestialMeta[star.celestial_type];
                   const modelColor = getModelSpectralColor(metrics.primaryModel);
                   const isHighlighted = highlightedStarId === star.id;
-                  const timeRangeTip = `发起: ${formatLocalTimestamp(star.started_at)} · 最近: ${formatLocalTimestamp(metrics.latestTime)}`;
+                  const timeRangeTip = isZh
+                    ? `发起: ${formatLocalTimestamp(star.started_at)} · 最近: ${formatLocalTimestamp(metrics.latestTime)}`
+                    : formatDateTimeRange(star.started_at, metrics.latestTime, locale);
 
                   return (
                     <tr
@@ -489,25 +535,25 @@ export function UsageTables({
                       }}
                       className={isHighlighted ? 'is-highlighted' : undefined}
                     >
-                      <td data-label="对话标题" className="ts-cell-title">
+                      <td data-label={tr('对话标题', 'Conversation')} className="ts-cell-title">
                         <span className="ts-title-text" title={title}>
                           {title}
                         </span>
                       </td>
                       <td
-                        data-label={selectedDate ? '当日最近时间' : '最近时间'}
+                        data-label={convTimeLabel}
                         className="ts-tabular ts-cell-muted"
                         title={timeRangeTip}
                       >
                         {formatLocalTimestamp(metrics.latestTime)}
                       </td>
-                      <td data-label="天体">
+                      <td data-label={celestialLabel}>
                         <span className="ts-celestial-badge" style={{ color: meta.accent }}>
                           <CelestialEmblem type={star.celestial_type} color={meta.accent} size={14} />
                           <span>{meta.label}</span>
                         </span>
                       </td>
-                      <td data-label="主模型">
+                      <td data-label={tr('主模型', 'Primary Model')}>
                         <span className="ts-model-cell">
                           <span
                             className="ts-spectral-dot"
@@ -518,31 +564,44 @@ export function UsageTables({
                           </span>
                         </span>
                       </td>
-                      <td data-label="有效 Token" className="ts-tabular ts-cell-strong">
+                      <td data-label={effectiveTokensLabel} className="ts-tabular ts-cell-strong">
                         {formatTokenCount(metrics.tokens)}
                       </td>
                       <BreakdownCell
+                        label={breakdownLabel}
                         inputTokens={metrics.inputTokens}
                         cacheReadTokens={metrics.cacheReadTokens}
                         outputTokens={metrics.outputTokens}
                       />
                       <td
-                        data-label={selectedDate ? '当日请求' : '轮次'}
+                        data-label={convTurnsLabel}
                         className="ts-tabular"
-                        title={selectedDate ? `所属对话共 ${star.user_turns} 轮` : undefined}
+                        title={
+                          selectedDate
+                            ? tr(
+                                `所属对话共 ${star.user_turns} 轮`,
+                                `${star.user_turns} total ${star.user_turns === 1 ? 'turn' : 'turns'} in conversation`,
+                              )
+                            : undefined
+                        }
                       >
-                        {selectedDate ? `${metrics.requestCount} 次请求` : star.user_turns}
+                        {selectedDate
+                          ? tr(
+                              `${metrics.requestCount} 次请求`,
+                              `${metrics.requestCount} ${metrics.requestCount === 1 ? 'req' : 'reqs'}`,
+                            )
+                          : star.user_turns}
                       </td>
-                      <td data-label="工具" className="ts-tabular">
+                      <td data-label={toolsLabel} className="ts-tabular">
                         {metrics.toolCallsCount}
                       </td>
-                      <td data-label="操作" className="ts-cell-action">
+                      <td data-label={actionsLabel} className="ts-cell-action">
                         <button
                           type="button"
                           className="ts-link-btn"
                           onClick={() => onLocateStar(star.id)}
                         >
-                          定位星体
+                          {locateLabel}
                         </button>
                       </td>
                     </tr>
@@ -560,43 +619,57 @@ export function UsageTables({
           {filteredRequests.length === 0 ? (
             <div className="ts-empty-state">
               {allRequestEntries.length === 0
-                ? '暂无可展示的请求记录。'
-                : '当前筛选条件下没有匹配的请求记录。'}
+                ? tr('暂无可展示的请求记录。', 'No request records available.')
+                : tr(
+                    '当前筛选条件下没有匹配的请求记录。',
+                    'No requests match the current filters.',
+                  )}
             </div>
           ) : (
             <>
               <table className="ts-table ts-table--responsive">
                 <thead>
                   <tr>
-                    <th scope="col" className="ts-col-static">所属对话</th>
+                    <th scope="col" className="ts-col-static">
+                      {tr('所属对话', 'Conversation')}
+                    </th>
                     <th scope="col">
                       <button
                         type="button"
                         className={`ts-sort-btn${requestSortKey === 'time' ? ' is-active' : ''}`}
                         onClick={() => handleSort('time')}
                       >
-                        实际时间{renderSortIndicator('time', requestSortKey)}
+                        {tr('实际时间', 'Timestamp')}
+                        {renderSortIndicator('time', requestSortKey)}
                       </button>
                     </th>
-                    <th scope="col" className="ts-col-static">天体</th>
-                    <th scope="col" className="ts-col-static">模型</th>
+                    <th scope="col" className="ts-col-static">
+                      {celestialLabel}
+                    </th>
+                    <th scope="col" className="ts-col-static">
+                      {tr('模型', 'Model')}
+                    </th>
                     <th scope="col">
                       <button
                         type="button"
                         className={`ts-sort-btn${requestSortKey === 'tokens' ? ' is-active' : ''}`}
                         onClick={() => handleSort('tokens')}
                       >
-                        有效 Token{renderSortIndicator('tokens', requestSortKey)}
+                        {effectiveTokensLabel}
+                        {renderSortIndicator('tokens', requestSortKey)}
                       </button>
                     </th>
-                    <th scope="col" className="ts-col-static">Input / Cache / Output</th>
+                    <th scope="col" className="ts-col-static">
+                      Input / Cache / Output
+                    </th>
                     <th scope="col">
                       <button
                         type="button"
                         className={`ts-sort-btn${requestSortKey === 'cache' ? ' is-active' : ''}`}
                         onClick={() => handleSort('cache')}
                       >
-                        缓存命中率{renderSortIndicator('cache', requestSortKey)}
+                        {cacheHitLabel}
+                        {renderSortIndicator('cache', requestSortKey)}
                       </button>
                     </th>
                     <th scope="col">
@@ -605,27 +678,34 @@ export function UsageTables({
                         className={`ts-sort-btn${requestSortKey === 'tools' ? ' is-active' : ''}`}
                         onClick={() => handleSort('tools')}
                       >
-                        工具{renderSortIndicator('tools', requestSortKey)}
+                        {toolsLabel}
+                        {renderSortIndicator('tools', requestSortKey)}
                       </button>
                     </th>
-                    <th scope="col" className="ts-col-static">操作</th>
+                    <th scope="col" className="ts-col-static">
+                      {actionsLabel}
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
                   {visibleRequests.map((entry, idx) => {
                     const { req, star, convIndex } = entry;
-                    const title = getDisplayTitle(star, convIndex, privacyMode);
-                    const meta = CELESTIAL_META[req.celestial_type];
+                    const title = getDisplayTitle(star, convIndex, privacyMode, locale);
+                    const meta = celestialMeta[req.celestial_type];
                     const modelName = req.model || star.primary_model || 'unknown';
                     const modelColor = getModelSpectralColor(modelName);
                     const eff = requestEffectiveTokens(req, tokenMode);
+                    const turnNum = req.turn_index > 0 ? req.turn_index : req.step_index + 1;
                     const stepBadge = req.is_subagent
-                      ? `子代理${req.subagent_role ? ` · ${req.subagent_role}` : ''}`
-                      : `第 ${req.turn_index > 0 ? req.turn_index : req.step_index + 1} 轮`;
+                      ? tr(
+                          `子代理${req.subagent_role ? ` · ${req.subagent_role}` : ''}`,
+                          `Subagent${req.subagent_role ? ` · ${req.subagent_role}` : ''}`,
+                        )
+                      : tr(`第 ${turnNum} 轮`, `Turn ${turnNum}`);
 
                     return (
                       <tr key={`${req.id}:${idx}`} data-request-id={req.id}>
-                        <td data-label="所属对话" className="ts-cell-title">
+                        <td data-label={tr('所属对话', 'Conversation')} className="ts-cell-title">
                           <div className="ts-title-stack">
                             <span className="ts-title-text" title={title}>
                               {title}
@@ -633,16 +713,19 @@ export function UsageTables({
                             <span className="ts-title-sub ts-tabular">{stepBadge}</span>
                           </div>
                         </td>
-                        <td data-label="实际时间" className="ts-tabular ts-cell-muted">
+                        <td
+                          data-label={tr('实际时间', 'Timestamp')}
+                          className="ts-tabular ts-cell-muted"
+                        >
                           {formatLocalTimestamp(req.created_at, true)}
                         </td>
-                        <td data-label="天体">
+                        <td data-label={celestialLabel}>
                           <span className="ts-celestial-badge" style={{ color: meta.accent }}>
                             <CelestialEmblem type={req.celestial_type} color={meta.accent} size={14} />
                             <span>{meta.label}</span>
                           </span>
                         </td>
-                        <td data-label="模型">
+                        <td data-label={tr('模型', 'Model')}>
                           <span className="ts-model-cell">
                             <span
                               className="ts-spectral-dot"
@@ -653,27 +736,28 @@ export function UsageTables({
                             </span>
                           </span>
                         </td>
-                        <td data-label="有效 Token" className="ts-tabular ts-cell-strong">
+                        <td data-label={effectiveTokensLabel} className="ts-tabular ts-cell-strong">
                           {formatTokenCount(eff)}
                         </td>
                         <BreakdownCell
+                          label={breakdownLabel}
                           inputTokens={req.input_tokens}
                           cacheReadTokens={req.cache_read_tokens}
                           outputTokens={req.output_tokens}
                         />
-                        <td data-label="缓存命中率" className="ts-tabular">
+                        <td data-label={cacheHitLabel} className="ts-tabular">
                           {(requestCacheHitRate(req) * 100).toFixed(1)}%
                         </td>
-                        <td data-label="工具" className="ts-tabular">
+                        <td data-label={toolsLabel} className="ts-tabular">
                           {req.tool_calls_count}
                         </td>
-                        <td data-label="操作" className="ts-cell-action">
+                        <td data-label={actionsLabel} className="ts-cell-action">
                           <button
                             type="button"
                             className="ts-link-btn"
                             onClick={() => onLocateStar(req.id)}
                           >
-                            定位星体
+                            {locateLabel}
                           </button>
                         </td>
                       </tr>
@@ -696,7 +780,10 @@ export function UsageTables({
                   }}
                 >
                   <span className="ts-tabular">
-                    已显示 {visibleRequests.length} / {filteredRequests.length} 条请求
+                    {tr(
+                      `已显示 ${visibleRequests.length} / ${filteredRequests.length} 条请求`,
+                      `Showing ${visibleRequests.length} of ${filteredRequests.length} requests`,
+                    )}
                   </span>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <button
@@ -704,14 +791,14 @@ export function UsageTables({
                       className="ts-ghost-btn"
                       onClick={() => setRequestLimit((n) => n + REQUEST_PAGE_SIZE)}
                     >
-                      加载更多 (+{REQUEST_PAGE_SIZE})
+                      {tr(`加载更多 (+${REQUEST_PAGE_SIZE})`, `Load More (+${REQUEST_PAGE_SIZE})`)}
                     </button>
                     <button
                       type="button"
                       className="ts-link-btn"
                       onClick={() => setRequestLimit(filteredRequests.length)}
                     >
-                      显示全部
+                      {tr('显示全部', 'Show All')}
                     </button>
                   </div>
                 </div>
@@ -725,37 +812,61 @@ export function UsageTables({
       {subTab === 'daily' && (
         <div className="ts-table-wrap">
           {dailySummaries.length === 0 ? (
-            <div className="ts-empty-state">暂无按天汇总数据。</div>
+            <div className="ts-empty-state">
+              {tr('暂无按天汇总数据。', 'No daily summary data available.')}
+            </div>
           ) : (
             <table className="ts-table ts-table--responsive">
               <thead>
                 <tr>
-                  <th scope="col" className="ts-col-static">日期</th>
-                  <th scope="col" className="ts-col-static">对话 / 请求数</th>
-                  <th scope="col" className="ts-col-static">当日有效 Token</th>
-                  <th scope="col" className="ts-col-static">Input / Cache / Output</th>
-                  <th scope="col" className="ts-col-static">当日主模型</th>
-                  <th scope="col" className="ts-col-static">操作</th>
+                  <th scope="col" className="ts-col-static">
+                    {tr('日期', 'Date')}
+                  </th>
+                  <th scope="col" className="ts-col-static">
+                    {tr('对话 / 请求数', 'Conversations / Requests')}
+                  </th>
+                  <th scope="col" className="ts-col-static">
+                    {tr('当日有效 Token', 'Daily Effective Tokens')}
+                  </th>
+                  <th scope="col" className="ts-col-static">
+                    Input / Cache / Output
+                  </th>
+                  <th scope="col" className="ts-col-static">
+                    {tr('当日主模型', 'Primary Model')}
+                  </th>
+                  <th scope="col" className="ts-col-static">
+                    {actionsLabel}
+                  </th>
                 </tr>
               </thead>
               <tbody>
                 {dailySummaries.map((row) => (
                   <tr key={row.date} data-date-row={row.date}>
-                    <td data-label="日期" className="ts-tabular ts-cell-strong">
+                    <td data-label={tr('日期', 'Date')} className="ts-tabular ts-cell-strong">
                       {row.date}
                     </td>
-                    <td data-label="对话 / 请求数" className="ts-tabular">
-                      {row.conversationCount} 次对话 · {row.requestCount} 次请求
+                    <td
+                      data-label={tr('对话 / 请求数', 'Conversations / Requests')}
+                      className="ts-tabular"
+                    >
+                      {tr(
+                        `${row.conversationCount} 次对话 · ${row.requestCount} 次请求`,
+                        `${row.conversationCount} ${row.conversationCount === 1 ? 'conv' : 'convs'} · ${row.requestCount} ${row.requestCount === 1 ? 'req' : 'reqs'}`,
+                      )}
                     </td>
-                    <td data-label="当日有效 Token" className="ts-tabular ts-cell-strong">
+                    <td
+                      data-label={tr('当日有效 Token', 'Daily Effective Tokens')}
+                      className="ts-tabular ts-cell-strong"
+                    >
                       {formatTokenCount(row.tokens)}
                     </td>
                     <BreakdownCell
+                      label={breakdownLabel}
                       inputTokens={row.inputTokens}
                       cacheReadTokens={row.cacheReadTokens}
                       outputTokens={row.outputTokens}
                     />
-                    <td data-label="当日主模型">
+                    <td data-label={tr('当日主模型', 'Primary Model')}>
                       <span className="ts-model-cell">
                         <span
                           className="ts-spectral-dot"
@@ -769,13 +880,13 @@ export function UsageTables({
                         </span>
                       </span>
                     </td>
-                    <td data-label="操作" className="ts-cell-action">
+                    <td data-label={actionsLabel} className="ts-cell-action">
                       <button
                         type="button"
                         className="ts-link-btn"
                         onClick={() => onHighlightDateInSky(row.date)}
                       >
-                        高亮当天星群
+                        {tr('高亮当天星群', 'Highlight in Sky')}
                       </button>
                     </td>
                   </tr>
@@ -790,16 +901,28 @@ export function UsageTables({
       {subTab === 'models' && (
         <div className="ts-table-wrap">
           {modelSummaries.length === 0 ? (
-            <div className="ts-empty-state">暂无按模型汇总数据。</div>
+            <div className="ts-empty-state">
+              {tr('暂无按模型汇总数据。', 'No model summary data available.')}
+            </div>
           ) : (
             <table className="ts-table ts-table--responsive">
               <thead>
                 <tr>
-                  <th scope="col" className="ts-col-static">模型名称</th>
-                  <th scope="col" className="ts-col-static">对话数</th>
-                  <th scope="col" className="ts-col-static">有效 Token 与占比</th>
-                  <th scope="col" className="ts-col-static">Input / Cache / Output</th>
-                  <th scope="col" className="ts-col-static">缓存命中率</th>
+                  <th scope="col" className="ts-col-static">
+                    {tr('模型名称', 'Model')}
+                  </th>
+                  <th scope="col" className="ts-col-static">
+                    {tr('对话数', 'Conversations')}
+                  </th>
+                  <th scope="col" className="ts-col-static">
+                    {tr('有效 Token 与占比', 'Effective Tokens & Share')}
+                  </th>
+                  <th scope="col" className="ts-col-static">
+                    Input / Cache / Output
+                  </th>
+                  <th scope="col" className="ts-col-static">
+                    {cacheHitLabel}
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -808,7 +931,7 @@ export function UsageTables({
                   const cachePct = Math.max(0, Math.min(100, row.cacheHitRate * 100));
                   return (
                     <tr key={row.model} data-model-row={row.model}>
-                      <td data-label="模型名称">
+                      <td data-label={tr('模型名称', 'Model')}>
                         <span className="ts-model-cell">
                           <span
                             className="ts-spectral-dot"
@@ -822,10 +945,13 @@ export function UsageTables({
                           </span>
                         </span>
                       </td>
-                      <td data-label="对话数" className="ts-tabular">
-                        {row.conversationCount} 次
+                      <td data-label={tr('对话数', 'Conversations')} className="ts-tabular">
+                        {isZh ? `${row.conversationCount} 次` : row.conversationCount}
                       </td>
-                      <td data-label="有效 Token 与占比" className="ts-cell-share">
+                      <td
+                        data-label={tr('有效 Token 与占比', 'Effective Tokens & Share')}
+                        className="ts-cell-share"
+                      >
                         <div className="ts-share-head">
                           <span className="ts-tabular ts-cell-strong">
                             {formatTokenCount(row.tokens)}
@@ -842,11 +968,12 @@ export function UsageTables({
                         </div>
                       </td>
                       <BreakdownCell
+                        label={breakdownLabel}
                         inputTokens={row.inputTokens}
                         cacheReadTokens={row.cacheReadTokens}
                         outputTokens={row.outputTokens}
                       />
-                      <td data-label="缓存命中率" className="ts-tabular">
+                      <td data-label={cacheHitLabel} className="ts-tabular">
                         {cachePct.toFixed(1)}%
                       </td>
                     </tr>

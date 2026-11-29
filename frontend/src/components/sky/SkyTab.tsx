@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { CelestialType, ConversationStar, StarFilterState, TokenMode } from '../../types/sky';
-import { filterStarNodes, getDisplayTitle, getMatchingClusterIds } from '../../logic/filters';
+import { useI18n } from '../../i18n';
+import { filterStarNodes, getMatchingClusterIds } from '../../logic/filters';
 import { effectiveTokens } from '../../logic/metrics';
 import {
   buildSubagentClusters,
@@ -16,12 +17,13 @@ import {
   type CameraState,
 } from './StarCanvas';
 import {
-  CELESTIAL_META,
   CELESTIAL_ORDER,
   CelestialEmblem,
   DetailDrawer,
   formatDateTimeRange,
   formatTokenCount,
+  getCelestialMeta,
+  resolveDisplayTitle,
 } from './DetailDrawer';
 import { PlaybackBar, type PlaybackSpeed } from './PlaybackBar';
 import type { ExportSaveResult } from '../../services/transport';
@@ -101,6 +103,8 @@ export function SkyTab({
   onSaveExportPng,
   onNotify,
 }: SkyTabProps) {
+  const { locale, tr } = useI18n();
+  const celestialMeta = useMemo(() => getCelestialMeta(locale), [locale]);
   const nodes = useMemo(() => computeStarPositions(stars, tokenMode), [stars, tokenMode]);
   const clusters = useMemo(() => buildSubagentClusters(nodes, tokenMode), [nodes, tokenMode]);
 
@@ -639,6 +643,7 @@ export function SkyTab({
       clusters,
       expandedClusterIds,
       expandAllSubagents,
+      locale,
     };
 
     setExportOpen(false);
@@ -646,7 +651,9 @@ export function SkyTab({
     if (!onSaveExportPng) {
       const result = exportSkyPng(nodes, exportOptions);
       if (result) {
-        onNotify?.(`✦ 已开始下载 ${result.filename}`);
+        onNotify?.(
+          tr(`✦ 已开始下载 ${result.filename}`, `✦ Download started: ${result.filename}`),
+        );
       }
       return;
     }
@@ -654,7 +661,9 @@ export function SkyTab({
     if (isExporting) return;
     const rendered = exportSkyPng(nodes, { ...exportOptions, skipDownload: true });
     if (!rendered || !rendered.dataUrl) {
-      onNotify?.('导出失败：无法生成星图 PNG 图像');
+      onNotify?.(
+        tr('导出失败：无法生成星图 PNG 图像', 'Export failed: unable to generate sky PNG image'),
+      );
       return;
     }
 
@@ -662,22 +671,29 @@ export function SkyTab({
     try {
       const saved = await onSaveExportPng(rendered.dataUrl, rendered.filename);
       if (saved && saved.path) {
-        onNotify?.(`✦ 星图已保存至 ${saved.path}`);
+        onNotify?.(
+          tr(`✦ 星图已保存至 ${saved.path}`, `✦ Sky PNG saved to ${saved.path}`),
+        );
         return;
       }
       setExportPreview({
         dataUrl: rendered.dataUrl,
         filename: rendered.filename,
       });
-      onNotify?.('未能直接写入本地磁盘，已在预览窗口打开（可右键另存为）');
+      onNotify?.(
+        tr(
+          '未能直接写入本地磁盘，已在预览窗口打开（可右键另存为）',
+          'Could not write directly to disk; opened in preview modal (right-click to save)',
+        ),
+      );
     } catch (err) {
-      const msg = err instanceof Error ? err.message : '保存失败';
+      const msg = err instanceof Error ? err.message : tr('保存失败', 'Save failed');
       setExportPreview({
         dataUrl: rendered.dataUrl,
         filename: rendered.filename,
         error: msg,
       });
-      onNotify?.(`导出保存受阻：${msg}`);
+      onNotify?.(tr(`导出保存受阻：${msg}`, `Export save failed: ${msg}`));
     } finally {
       setIsExporting(false);
     }
@@ -701,15 +717,27 @@ export function SkyTab({
   const hasManualExpanded = !expandAllSubagents && expandedClusterIds.size > 0;
   const clusterHudActive = expandAllSubagents || hasManualExpanded;
   const clusterHudLabel = expandAllSubagents
-    ? '子代理：展开'
+    ? tr('子代理：展开', 'Subagents: Open')
     : hasManualExpanded
-      ? `子代理：收起 (${expandedClusterIds.size})`
-      : '子代理：星团';
+      ? tr(
+          `子代理：收起 (${expandedClusterIds.size})`,
+          `Subagents: Collapse (${expandedClusterIds.size})`,
+        )
+      : tr('子代理：星团', 'Subagents: Clusters');
   const clusterHudTitle = expandAllSubagents
-    ? '当前已展开全部子代理伴星团，点击收起为伴星团'
+    ? tr(
+        '当前已展开全部子代理伴星团，点击收起为伴星团',
+        'All subagent companion clusters are expanded; click to collapse into clusters',
+      )
     : hasManualExpanded
-      ? `当前已展开 ${expandedClusterIds.size} 个子代理伴星团，点击全部收起`
-      : '伴星团即子代理调用生成的星群，点击全部展开（也可点击单个伴星团或放大查看）';
+      ? tr(
+          `当前已展开 ${expandedClusterIds.size} 个子代理伴星团，点击全部收起`,
+          `${expandedClusterIds.size} subagent companion ${expandedClusterIds.size === 1 ? 'cluster is' : 'clusters are'} expanded; click to collapse all`,
+        )
+      : tr(
+          '伴星团即子代理调用生成的星群，点击全部展开（也可点击单个伴星团或放大查看）',
+          'Companion clusters group subagent calls; click to expand all (or click individual clusters / zoom in)',
+        );
 
   const tooltipCoords = useMemo(() => {
     const pos = hoveredState?.pos ?? hoveredClusterState?.pos ?? null;
@@ -731,7 +759,11 @@ export function SkyTab({
   }, [hoveredState, hoveredClusterState, selectedNode, viewportSize, isNarrowViewport]);
 
   return (
-    <section className="ts-sky-tab" aria-label="星空画布视图" style={ROOT_STYLE}>
+    <section
+      className="ts-sky-tab"
+      aria-label={tr('星空画布视图', 'Starry sky canvas view')}
+      style={ROOT_STYLE}
+    >
       <StarCanvas
         nodes={nodes}
         matchingIds={matchingIds}
@@ -787,7 +819,7 @@ export function SkyTab({
           >
             <div style={{ fontSize: '20px', marginBottom: '8px', color: '#a8ceff' }}>✦</div>
             <h3 style={{ margin: '0 0 8px', fontSize: '15px', fontWeight: 600, color: '#f2f6ff' }}>
-              这片夜空暂时还是安静的
+              {tr('这片夜空暂时还是安静的', 'This night sky is still quiet')}
             </h3>
             <p
               style={{
@@ -797,8 +829,10 @@ export function SkyTab({
                 color: 'rgba(196, 214, 246, 0.78)',
               }}
             >
-              尚未发现本地 Antigravity 对话星体日志（默认只读扫描 ~/.gemini/antigravity/brain）。
-              发起新的对话后，这里将自动点亮属于你的第一颗星。
+              {tr(
+                '尚未发现本地 Antigravity 对话星体日志（默认只读扫描 ~/.gemini/antigravity/brain）。发起新的对话后，这里将自动点亮属于你的第一颗星。',
+                'No local Antigravity conversation logs found yet (read-only scan of ~/.gemini/antigravity/brain by default). Start a new conversation to light up your first star.',
+              )}
             </p>
           </div>
         </div>
@@ -839,7 +873,11 @@ export function SkyTab({
               aria-expanded={filterOpen}
               style={HUD_BTN_STYLE}
             >
-              <span>{filterOpen ? '▾ 收起筛选' : '▸ 筛选与检索'}</span>
+              <span>
+                {filterOpen
+                  ? tr('▾ 收起筛选', '▾ Hide Filters')
+                  : tr('▸ 筛选与检索', '▸ Filter & Search')}
+              </span>
             </button>
 
             <span
@@ -851,8 +889,14 @@ export function SkyTab({
               }}
             >
               {hasActiveFilter
-                ? `匹配 ${matchedNodes.length} / ${nodes.length}（${matchedConvCount} 星座）`
-                : `共 ${nodes.length} 颗星体 · ${stars.length} 个对话星座`}
+                ? tr(
+                    `匹配 ${matchedNodes.length} / ${nodes.length}（${matchedConvCount} 星座）`,
+                    `Matched ${matchedNodes.length} / ${nodes.length} (${matchedConvCount} ${matchedConvCount === 1 ? 'Constellation' : 'Constellations'})`,
+                  )
+                : tr(
+                    `共 ${nodes.length} 颗星体 · ${stars.length} 个对话星座`,
+                    `${nodes.length} ${nodes.length === 1 ? 'Star' : 'Stars'} · ${stars.length} ${stars.length === 1 ? 'Constellation' : 'Constellations'}`,
+                  )}
             </span>
 
             {hasActiveFilter && (
@@ -869,16 +913,16 @@ export function SkyTab({
                     cursor: matchedNodes.length === 0 ? 'not-allowed' : 'pointer',
                   }}
                 >
-                  聚焦
+                  {tr('聚焦', 'Focus')}
                 </button>
                 <button type="button" onClick={clearFilters} style={HUD_BTN_STYLE}>
-                  清除筛选
+                  {tr('清除筛选', 'Clear')}
                 </button>
               </>
             )}
 
             <button type="button" onClick={handleResetView} style={HUD_BTN_STYLE}>
-              重置全景
+              {tr('重置全景', 'Reset View')}
             </button>
 
             <button
@@ -892,7 +936,7 @@ export function SkyTab({
                 color: showGrid ? '#ffffff' : 'rgba(206, 222, 250, 0.78)',
               }}
             >
-              网格
+              {tr('网格', 'Grid')}
             </button>
 
             <button
@@ -908,7 +952,7 @@ export function SkyTab({
                 color: showConstellations ? '#ffffff' : 'rgba(206, 222, 250, 0.78)',
               }}
             >
-              连线
+              {tr('连线', 'Lines')}
             </button>
 
             <button
@@ -924,7 +968,7 @@ export function SkyTab({
                 color: showNebulae ? '#ffffff' : 'rgba(206, 222, 250, 0.78)',
               }}
             >
-              星云
+              {tr('星云', 'Nebulae')}
             </button>
 
             <button
@@ -968,12 +1012,14 @@ export function SkyTab({
                   cursor: isExporting ? 'wait' : 'pointer',
                 }}
               >
-                {isExporting ? '导出中...' : '导出星图 ▾'}
+                {isExporting
+                  ? tr('导出中...', 'Exporting...')
+                  : tr('导出星图 ▾', 'Export PNG ▾')}
               </button>
               {exportOpen && (
                 <div
                   role="menu"
-                  aria-label="PNG 导出模式"
+                  aria-label={tr('PNG 导出模式', 'PNG export modes')}
                   style={{
                     ...GLASS_PANEL_STYLE,
                     position: 'absolute',
@@ -1001,7 +1047,7 @@ export function SkyTab({
                       padding: '6px 8px',
                     }}
                   >
-                    纯净壁纸（2x）
+                    {tr('纯净壁纸（2x）', '2x Wallpaper PNG')}
                   </button>
                   <button
                     type="button"
@@ -1017,7 +1063,7 @@ export function SkyTab({
                       padding: '6px 8px',
                     }}
                   >
-                    星图纪念卡（2x）
+                    {tr('星图纪念卡（2x）', '2x Commemorative Card PNG')}
                   </button>
                 </div>
               )}
@@ -1037,11 +1083,11 @@ export function SkyTab({
                   fontSize: '11.5px',
                 }}
               >
-                <span>✦ 高亮 {highlightDate}</span>
+                <span>{tr(`✦ 高亮 ${highlightDate}`, `✦ Highlight ${highlightDate}`)}</span>
                 <button
                   type="button"
                   onClick={() => onClearHighlightDate?.()}
-                  aria-label="清除日期高亮"
+                  aria-label={tr('清除日期高亮', 'Clear date highlight')}
                   style={{
                     background: 'none',
                     border: 'none',
@@ -1074,8 +1120,12 @@ export function SkyTab({
                   type="search"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder={privacyMode ? '搜索模型或日期（隐私模式）...' : '搜索对话标题、模型或日期...'}
-                  aria-label="搜索星体"
+                  placeholder={
+                    privacyMode
+                      ? tr('搜索模型或日期（隐私模式）...', 'Search model or date (privacy mode)...')
+                      : tr('搜索对话标题、模型或日期...', 'Search title, model, or date...')
+                  }
+                  aria-label={tr('搜索星体', 'Search stars')}
                   style={{
                     minWidth: '180px',
                     flex: '1 1 200px',
@@ -1093,7 +1143,7 @@ export function SkyTab({
                 {/* 5 Celestial Type Toggles */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap' }}>
                   {CELESTIAL_ORDER.map((type) => {
-                    const meta = CELESTIAL_META[type];
+                    const meta = celestialMeta[type];
                     const active = selectedTypes.includes(type);
                     return (
                       <button
@@ -1123,7 +1173,9 @@ export function SkyTab({
               {/* Model Filter Chips */}
               {availableModels.length > 0 && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap' }}>
-                  <span style={{ fontSize: '11px', color: 'rgba(182, 204, 240, 0.68)' }}>模型:</span>
+                  <span style={{ fontSize: '11px', color: 'rgba(182, 204, 240, 0.68)' }}>
+                    {tr('模型:', 'Models:')}
+                  </span>
                   {availableModels.map((model) => {
                     const active = selectedModels.includes(model);
                     const color = getModelSpectralColor(model);
@@ -1192,10 +1244,10 @@ export function SkyTab({
                 padding: '1px 6px',
                 borderRadius: '999px',
                 background: 'rgba(154, 184, 255, 0.14)',
-                color: CELESTIAL_META[hoveredState.node.request.celestial_type].accent,
+                color: celestialMeta[hoveredState.node.request.celestial_type].accent,
               }}
             >
-              {CELESTIAL_META[hoveredState.node.request.celestial_type].label}
+              {celestialMeta[hoveredState.node.request.celestial_type].label}
             </span>
             <span style={{ fontSize: '10.5px', color: 'rgba(186, 206, 240, 0.78)', fontVariantNumeric: 'tabular-nums' }}>
               {hoveredState.node.requestIndexInConv + 1}/{hoveredState.node.convRequestCount}
@@ -1216,16 +1268,25 @@ export function SkyTab({
               whiteSpace: 'nowrap',
             }}
           >
-            {getDisplayTitle(hoveredState.node.star, hoveredState.node.convIndex, privacyMode)}
+            {resolveDisplayTitle(
+              hoveredState.node.star,
+              hoveredState.node.convIndex,
+              privacyMode,
+              locale,
+            )}
           </div>
 
           <div style={{ fontSize: '11px', color: 'rgba(186, 206, 240, 0.74)', marginBottom: '6px' }}>
             {hoveredState.node.request.is_subagent
-              ? `子代理 · ${hoveredState.node.request.subagent_role || 'Subagent'} · `
+              ? tr(
+                  `子代理 · ${hoveredState.node.request.subagent_role || 'Subagent'} · `,
+                  `Subagent · ${hoveredState.node.request.subagent_role || 'Subagent'} · `,
+                )
               : ''}
             {formatDateTimeRange(
               hoveredState.node.request.created_at,
               hoveredState.node.request.created_at,
+              locale,
             )}
           </div>
 
@@ -1303,7 +1364,7 @@ export function SkyTab({
                 color: '#b8d7ff',
               }}
             >
-              伴星团
+              {tr('伴星团', 'Companion Cluster')}
             </span>
             <span
               style={{
@@ -1312,7 +1373,10 @@ export function SkyTab({
                 fontVariantNumeric: 'tabular-nums',
               }}
             >
-              请求数 {hoveredClusterState.cluster.requestCount} 步
+              {tr(
+                `请求数 ${hoveredClusterState.cluster.requestCount} 步`,
+                `${hoveredClusterState.cluster.requestCount} ${hoveredClusterState.cluster.requestCount === 1 ? 'step' : 'steps'}`,
+              )}
             </span>
             <span style={{ fontSize: '11px', color: 'rgba(186, 206, 240, 0.72)', marginLeft: 'auto' }}>
               {hoveredClusterState.cluster.localDate}
@@ -1330,7 +1394,9 @@ export function SkyTab({
               whiteSpace: 'nowrap',
             }}
           >
-            {hoveredClusterState.cluster.role || hoveredClusterState.cluster.typeName || '子代理'}
+            {hoveredClusterState.cluster.role ||
+              hoveredClusterState.cluster.typeName ||
+              tr('子代理', 'Subagent')}
           </div>
 
           <div
@@ -1365,7 +1431,7 @@ export function SkyTab({
           </div>
 
           <div style={{ fontSize: '10.5px', color: 'rgba(168, 204, 255, 0.78)' }}>
-            点击展开子代理微星链
+            {tr('点击展开子代理微星链', 'Click to expand subagent orbit')}
           </div>
         </div>
       )}
@@ -1414,13 +1480,13 @@ export function SkyTab({
           {legendOpen && (
             <div
               role="region"
-              aria-label="天体与光谱图例"
+              aria-label={tr('天体与光谱图例', 'Celestial types and spectral color legend')}
               style={{
                 ...GLASS_PANEL_STYLE,
                 position: 'absolute',
                 left: 0,
                 bottom: 'calc(100% + 8px)',
-                width: 'min(300px, calc(100vw - 32px))',
+                width: 'min(320px, calc(100vw - 32px))',
                 padding: '12px',
                 display: 'flex',
                 flexDirection: 'column',
@@ -1430,11 +1496,14 @@ export function SkyTab({
             >
               <div>
                 <div style={{ fontSize: '11.5px', fontWeight: 600, color: '#dce8ff', marginBottom: '6px' }}>
-                  请求天体类型（每次模型请求为一颗星）
+                  {tr(
+                    '请求天体类型（每次模型请求为一颗星）',
+                    'Request Celestial Types (one star per request)',
+                  )}
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
                   {CELESTIAL_ORDER.map((type) => {
-                    const meta = CELESTIAL_META[type];
+                    const meta = celestialMeta[type];
                     return (
                       <div
                         key={type}
@@ -1446,7 +1515,14 @@ export function SkyTab({
                         }}
                       >
                         <CelestialEmblem type={type} color={meta.accent} size={18} />
-                        <span style={{ fontWeight: 600, color: '#edf4ff', minWidth: '42px' }}>
+                        <span
+                          style={{
+                            fontWeight: 600,
+                            color: '#edf4ff',
+                            minWidth: locale === 'zh' ? '42px' : '74px',
+                            flexShrink: 0,
+                          }}
+                        >
                           {meta.label}
                         </span>
                         <span style={{ color: 'rgba(186, 206, 240, 0.76)' }}>{meta.description}</span>
@@ -1462,13 +1538,16 @@ export function SkyTab({
                     lineHeight: 1.45,
                   }}
                 >
-                  WebGL 实时光学渲染星图；同一对话星群以无交叉最小生成树连线构成独立星座，彼此绝不重叠。
+                  {tr(
+                    'WebGL 实时光学渲染星图；同一对话星群以无交叉最小生成树连线构成独立星座，彼此绝不重叠。',
+                    'Real-time WebGL optical starfield; requests in the same conversation connect via a non-crossing minimum spanning tree into distinct constellations.',
+                  )}
                 </div>
               </div>
 
               <div style={{ borderTop: '1px solid rgba(164, 194, 248, 0.12)', paddingTop: '8px' }}>
                 <div style={{ fontSize: '11.5px', fontWeight: 600, color: '#dce8ff', marginBottom: '6px' }}>
-                  模型光谱色
+                  {tr('模型光谱色', 'Model Spectral Colors')}
                 </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                   {(availableModels.length > 0
@@ -1526,7 +1605,7 @@ export function SkyTab({
             }}
           >
             <span aria-hidden="true">✦</span>
-            <span>图例</span>
+            <span>{tr('图例', 'Legend')}</span>
           </button>
         </div>
 
@@ -1551,7 +1630,7 @@ export function SkyTab({
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="星图导出预览"
+          aria-label={tr('星图导出预览', 'Starry sky export preview')}
           style={{
             position: 'absolute',
             inset: 0,
@@ -1585,16 +1664,22 @@ export function SkyTab({
               <button
                 type="button"
                 onClick={() => setExportPreview(null)}
-                aria-label="关闭导出预览"
+                aria-label={tr('关闭导出预览', 'Close export preview')}
                 style={HUD_BTN_STYLE}
               >
-                关闭
+                {tr('关闭', 'Close')}
               </button>
             </div>
             <div style={{ fontSize: '12px', color: exportPreview.error ? '#ffbfa8' : 'rgba(196, 214, 246, 0.84)' }}>
               {exportPreview.error
-                ? `直接保存失败（${exportPreview.error}）。右键图片可另存为或复制：`
-                : '右键图片可另存为或复制：'}
+                ? tr(
+                    `直接保存失败（${exportPreview.error}）。右键图片可另存为或复制：`,
+                    `Direct save failed (${exportPreview.error}). Right-click the image to save or copy:`,
+                  )
+                : tr(
+                    '右键图片可另存为或复制：',
+                    'Right-click the image to save or copy:',
+                  )}
             </div>
             <img
               src={exportPreview.dataUrl}

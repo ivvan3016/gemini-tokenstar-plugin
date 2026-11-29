@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { SourceScanReport, TokenMode } from '../types/sky';
+import { useI18n, type Locale } from '../i18n';
 
 export type ActiveTab = 'sky' | 'stats';
 
@@ -32,8 +33,11 @@ function formatClockTime(iso: string | null): string {
   return `${pad2(date.getHours())}:${pad2(date.getMinutes())}:${pad2(date.getSeconds())}`;
 }
 
-function sourceDisplayName(source: SourceScanReport['source']): string {
-  return source === 'antigravity' ? 'Antigravity 日志' : 'Gemini CLI 日志';
+function sourceDisplayName(source: SourceScanReport['source'], locale: Locale): string {
+  if (source === 'antigravity') {
+    return locale === 'zh' ? 'Antigravity 日志' : 'Antigravity Logs';
+  }
+  return locale === 'zh' ? 'Gemini CLI 日志' : 'Gemini CLI Logs';
 }
 
 /** Global single-row observatory HUD with tab switch, token mode, privacy mode, and sync controls. */
@@ -53,6 +57,7 @@ export function TopBar({
   hasUpdateAvailable = false,
   isCheckingUpdate = false,
 }: TopBarProps) {
+  const { locale, tr } = useI18n();
   const [warningsOpen, setWarningsOpen] = useState(false);
   const warningsWrapRef = useRef<HTMLDivElement | null>(null);
 
@@ -92,7 +97,13 @@ export function TopBar({
   return (
     <header className="ts-topbar" role="banner">
       <div className="ts-topbar-left">
-        <div className="ts-brand" title="TokenStar · 对话星空与用量观测台">
+        <div
+          className="ts-brand"
+          title={tr(
+            'TokenStar · 对话星空与用量观测台',
+            'TokenStar · Conversation Sky & Usage Observatory',
+          )}
+        >
           <svg
             className="ts-brand-emblem"
             width="20"
@@ -110,7 +121,7 @@ export function TopBar({
           <span className="ts-brand-name">TokenStar</span>
         </div>
 
-        <nav className="ts-tab-switch" role="tablist" aria-label="主视图切换">
+        <nav className="ts-tab-switch" role="tablist" aria-label={tr('主视图切换', 'Main view switcher')}>
           <button
             type="button"
             role="tab"
@@ -118,7 +129,7 @@ export function TopBar({
             className={`ts-tab-btn${activeTab === 'sky' ? ' is-active' : ''}`}
             onClick={() => onTabChange('sky')}
           >
-            ✦ 星空
+            {tr('✦ 星空', '✦ Sky')}
           </button>
           <button
             type="button"
@@ -127,30 +138,33 @@ export function TopBar({
             className={`ts-tab-btn${activeTab === 'stats' ? ' is-active' : ''}`}
             onClick={() => onTabChange('stats')}
           >
-            ◈ 统计
+            {tr('◈ 统计', '◈ Stats')}
           </button>
         </nav>
       </div>
 
       <div className="ts-topbar-right">
-        <div className="ts-segmented" role="group" aria-label="Token 统计口径">
+        <div className="ts-segmented" role="group" aria-label={tr('Token 统计口径', 'Token calculation mode')}>
           <button
             type="button"
             aria-pressed={tokenMode === 'total'}
             className={`ts-seg-btn${tokenMode === 'total' ? ' is-active' : ''}`}
             onClick={() => onTokenModeChange('total')}
-            title="含缓存：Input + Cache Read + Output"
+            title={tr(
+              '含缓存：Input + Cache Read + Output',
+              'All tokens: Input + Cache Read + Output',
+            )}
           >
-            含缓存
+            {tr('含缓存', 'With Cache')}
           </button>
           <button
             type="button"
             aria-pressed={tokenMode === 'non_cache'}
             className={`ts-seg-btn${tokenMode === 'non_cache' ? ' is-active' : ''}`}
             onClick={() => onTokenModeChange('non_cache')}
-            title="仅新增：Input + Output"
+            title={tr('仅新增：Input + Output', 'New tokens: Input + Output')}
           >
-            仅新增
+            {tr('仅新增', 'New Only')}
           </button>
         </div>
 
@@ -159,7 +173,10 @@ export function TopBar({
           aria-pressed={privacyMode}
           className={`ts-hud-pill${privacyMode ? ' is-active' : ''}`}
           onClick={onTogglePrivacy}
-          title="隐藏对话标题，统一脱敏为星体编号"
+          title={tr(
+            '隐藏对话标题，统一脱敏为星体编号',
+            'Hide conversation titles and mask them as star numbers',
+          )}
         >
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
             {privacyMode ? (
@@ -175,12 +192,12 @@ export function TopBar({
               </>
             )}
           </svg>
-          <span>隐私模式</span>
+          <span>{tr('隐私模式', 'Privacy')}</span>
         </button>
 
         <div className="ts-sync-group">
-          <span className="ts-sync-time" title={`最近更新于 ${formattedTime}`}>
-            <span className="ts-sync-label">最近更新于 </span>
+          <span className="ts-sync-time" title={tr(`最近更新于 ${formattedTime}`, `Updated ${formattedTime}`)}>
+            <span className="ts-sync-label">{tr('最近更新于 ', 'Updated ')}</span>
             <span className="ts-tabular">{formattedTime}</span>
           </span>
 
@@ -188,11 +205,14 @@ export function TopBar({
             <div className="ts-warnings-wrap" ref={warningsWrapRef}>
               <button
                 type="button"
-                aria-label="扫描警告"
+                aria-label={tr('扫描警告', 'Scan warnings')}
                 aria-expanded={warningsOpen}
                 className={`ts-warn-btn${warningsOpen ? ' is-active' : ''}`}
                 onClick={() => setWarningsOpen((v) => !v)}
-                title={`存在 ${totalWarnings} 条非阻塞扫描提醒`}
+                title={tr(
+                  `存在 ${totalWarnings} 条非阻塞扫描提醒`,
+                  `${totalWarnings} non-blocking scan ${totalWarnings === 1 ? 'warning' : 'warnings'}`,
+                )}
               >
                 <span aria-hidden="true">⚠</span>
                 <span className="ts-tabular">{totalWarnings}</span>
@@ -202,14 +222,19 @@ export function TopBar({
                 <div
                   className="ts-warnings-popover"
                   role="dialog"
-                  aria-label="数据源扫描警告详情"
+                  aria-label={tr('数据源扫描警告详情', 'Data source scan warning details')}
                 >
                   <div className="ts-warnings-header">
-                    <span>数据源扫描提醒（{totalWarnings}）</span>
+                    <span>
+                      {tr(
+                        `数据源扫描提醒（${totalWarnings}）`,
+                        `Data source scan warnings (${totalWarnings})`,
+                      )}
+                    </span>
                     <button
                       type="button"
                       className="ts-icon-close"
-                      aria-label="关闭警告弹窗"
+                      aria-label={tr('关闭警告弹窗', 'Close warnings popover')}
                       onClick={() => setWarningsOpen(false)}
                     >
                       ×
@@ -218,7 +243,7 @@ export function TopBar({
                   <div className="ts-warnings-list">
                     {sourcesWithWarnings.map((src) => (
                       <div key={`${src.source}:${src.directory}`} className="ts-warning-source">
-                        <div className="ts-warning-source-title">{sourceDisplayName(src.source)}</div>
+                        <div className="ts-warning-source-title">{sourceDisplayName(src.source, locale)}</div>
                         <div className="ts-warning-source-dir">{src.directory}</div>
                         <ul>
                           {src.warnings.map((w, idx) => (
@@ -238,7 +263,7 @@ export function TopBar({
             className={`ts-hud-pill ts-refresh-btn${isRefreshing ? ' is-refreshing' : ''}`}
             disabled={isRefreshing || isLoading}
             onClick={onRefresh}
-            aria-label="刷新数据"
+            aria-label={tr('刷新数据', 'Refresh data')}
           >
             <svg
               className={isRefreshing ? 'ts-spin' : undefined}
@@ -256,7 +281,7 @@ export function TopBar({
               <polyline points="1 20 1 14 7 14" />
               <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" />
             </svg>
-            <span>{isRefreshing ? '刷新中' : '刷新'}</span>
+            <span>{isRefreshing ? tr('刷新中', 'Refreshing') : tr('刷新', 'Refresh')}</span>
           </button>
 
           {onOpenUpdate && (
@@ -264,8 +289,12 @@ export function TopBar({
               type="button"
               className={`ts-hud-pill ts-update-btn${hasUpdateAvailable ? ' is-update-available' : ''}`}
               onClick={onOpenUpdate}
-              aria-label="检查更新"
-              title={hasUpdateAvailable ? '发现新版本，点击查看与更新' : '检查插件版本更新'}
+              aria-label={tr('检查更新', 'Check for updates')}
+              title={
+                hasUpdateAvailable
+                  ? tr('发现新版本，点击查看与更新', 'New version available — click to view and update')
+                  : tr('检查插件版本更新', 'Check for plugin updates')
+              }
             >
               <svg
                 className={isCheckingUpdate ? 'ts-spin' : undefined}
@@ -283,7 +312,7 @@ export function TopBar({
                 <polyline points="6 11 12 5 18 11" />
                 <path d="M5 19h14" />
               </svg>
-              <span>检查更新</span>
+              <span>{tr('检查更新', 'Updates')}</span>
               {hasUpdateAvailable && <span className="ts-update-dot" aria-hidden="true" />}
             </button>
           )}

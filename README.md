@@ -24,11 +24,11 @@
 It runs natively as an **Antigravity MCP App plugin** (`tokenstar-mcp`) directly inside Antigravity's conversation, side pane, or full-page sidebar view, as well as in **Standalone Web Mode** (`tokenstar-web`) in any desktop browser.
 
 <div align="center">
-  <img src="assets/preview-sky.png" alt="TokenStar Live WebGL Starry Sky Panorama" width="100%" />
+  <img src="assets/preview-sky-en.png" alt="TokenStar Live WebGL Starry Sky Panorama" width="100%" />
   <br />
   <sub>Panoramic WebGL sky mapping model requests &amp; conversations into O–M spectral stars, pulsars, comets, and lensed black holes</sub>
   <br /><br />
-  <img src="assets/preview-detail.png" alt="TokenStar Subagent Companion Clusters & Detail Drawer" width="100%" />
+  <img src="assets/preview-detail-en.png" alt="TokenStar Subagent Companion Clusters & Detail Drawer" width="100%" />
   <br />
   <sub>Focused constellation view with unfolded subagent companion globular clusters, tidal bridges, and request telemetry drawer</sub>
 </div>
@@ -39,7 +39,7 @@ It runs natively as an **Antigravity MCP App plugin** (`tokenstar-mcp`) directly
 - **Five Cosmic Forms & Companion Clusters:** Conversations and requests naturally take shape as main-sequence stars, orbiting binary stars & subagent clusters, pulsars, lensed black holes, and comets based on how you work with AI.
 - **Brightness & Color Driven by Telemetry:** Higher token usage shines brighter and larger, while different model families glow across real stellar blackbody hues from sapphire blue to warm crimson.
 - **Explore, Analyze & Share:** Smoothly pan and zoom your sky, replay your coding history over time, inspect daily heatmaps and token breakdowns, and export 2x PNG starry-sky wallpapers or commemorative cards.
-- **100% Local & Built for Antigravity:** Strictly read-only local log scanning with zero telemetry; runs natively inside Antigravity (with built-in update checks) or standalone in any browser.
+- **100% Local & Built for Antigravity:** Strictly read-only local log scanning with zero telemetry, automatic English & Chinese UI matching your system language, and one-click in-plugin update checks — runs natively inside Antigravity or standalone in any browser.
 
 ## Astronomical Encoding
 
@@ -75,7 +75,7 @@ flowchart LR
 
 - **Strictly Read-Only Log Scanning:** Reads `~/.gemini/antigravity/brain` (overridable via `TOKENSTAR_BRAIN_DIR` or `--brain-dir`) and `~/.gemini/tmp` without creating, modifying, or deleting any conversation or Antigravity state files.
 - **No Host Config Mutation:** Installation only writes inside the isolated target plugin directory (`~/.gemini/config/plugins/tokenstar`) and never edits `~/.gemini/config/config.json` or Antigravity binaries.
-- **100% Offline Single-File UI & Opt-In Updates:** `dist/app.html` bundles React, `@modelcontextprotocol/ext-apps`, WebGL shaders, and styles into a single self-contained HTML file (`< 10 MiB`, ~883 KiB) with zero external CDN or telemetry requests. The only optional outbound network call is checking/downloading a new GitHub Release when you explicitly click "Check for Updates".
+- **100% Offline Single-File UI & Opt-In Updates:** `dist/app.html` bundles React, `@modelcontextprotocol/ext-apps`, WebGL shaders, and styles into a single self-contained HTML file (`< 10 MiB`, ~899 KiB) with zero external CDN or telemetry requests. The only optional outbound network call is checking/downloading a new GitHub Release when you explicitly click "Check for Updates".
 - **Ephemeral In-Memory Cache:** File fingerprints and computed star rollups stay strictly in server memory during execution.
 
 ## Prerequisites

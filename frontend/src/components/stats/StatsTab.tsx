@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ConversationStar, SourceScanReport, TokenMode } from '../../types/sky';
 import { computeSummary, starHasActivityOnDate } from '../../logic/metrics';
+import { useI18n, type Locale } from '../../i18n';
 import {
-  CELESTIAL_META,
   CELESTIAL_ORDER,
   CelestialEmblem,
   formatCompactTokens,
   formatTokenCount,
+  getCelestialMeta,
 } from '../sky/DetailDrawer';
 import { StarHeatmap } from './StarHeatmap';
 import { UsageTables } from './UsageTables';
@@ -27,8 +28,8 @@ function pad2(n: number): string {
   return String(n).padStart(2, '0');
 }
 
-function formatLatestTimestamp(iso: string | null): string {
-  if (!iso) return '暂无对话';
+function formatLatestTimestamp(iso: string | null, locale: Locale): string {
+  if (!iso) return locale === 'zh' ? '暂无对话' : 'No conversations yet';
   const ms = Date.parse(iso);
   if (!Number.isFinite(ms)) return iso;
   const d = new Date(ms);
@@ -51,11 +52,13 @@ export function StatsTab({
   onLocateStarInSky,
   onHighlightDateInSky,
 }: StatsTabProps) {
+  const { locale, isZh, tr } = useI18n();
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [highlightedStarId, setHighlightedStarId] = useState<string | null>(null);
   const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
 
   const summary = useMemo(() => computeSummary(stars, tokenMode), [stars, tokenMode]);
+  const celestialMeta = useMemo(() => getCelestialMeta(locale), [locale]);
 
   useEffect(() => {
     if (!focusStatsStarId) return;
@@ -92,13 +95,13 @@ export function StatsTab({
   return (
     <div className="ts-stats-tab">
       {/* 4 KPI Cards */}
-      <section className="ts-kpi-grid" aria-label="核心用量指标总览">
+      <section className="ts-kpi-grid" aria-label={tr('核心用量指标总览', 'Core usage metrics overview')}>
         {/* Card 1: Total Tokens */}
         <article className="ts-panel ts-kpi-card">
           <div className="ts-kpi-head">
-            <span className="ts-kpi-label">累计 Token</span>
+            <span className="ts-kpi-label">{tr('累计 Token', 'Total Tokens')}</span>
             <span className="ts-mode-badge">
-              {tokenMode === 'total' ? '含缓存' : '仅新增'}
+              {tokenMode === 'total' ? tr('含缓存', 'With Cache') : tr('仅新增', 'New Only')}
             </span>
           </div>
           <div className="ts-kpi-value-row">
@@ -113,18 +116,26 @@ export function StatsTab({
           </div>
           <div className="ts-kpi-sub ts-tabular">
             {tokenMode === 'total'
-              ? `仅新增口径：${formatTokenCount(summary.alternateTokens)}`
-              : `含缓存口径：${formatTokenCount(summary.alternateTokens)}`}
+              ? tr(
+                  `仅新增口径：${formatTokenCount(summary.alternateTokens)}`,
+                  `New only: ${formatTokenCount(summary.alternateTokens)}`,
+                )
+              : tr(
+                  `含缓存口径：${formatTokenCount(summary.alternateTokens)}`,
+                  `With cache: ${formatTokenCount(summary.alternateTokens)}`,
+                )}
           </div>
         </article>
 
         {/* Card 2: Token Breakdown & Cache Hit Rate */}
         <article className="ts-panel ts-kpi-card">
           <div className="ts-kpi-head">
-            <span className="ts-kpi-label">Token 构成与缓存命中率</span>
-            <span className="ts-kpi-highlight ts-tabular">缓存命中率 {cacheHitPct}%</span>
+            <span className="ts-kpi-label">{tr('Token 构成与缓存命中率', 'Token Breakdown & Cache Hit Rate')}</span>
+            <span className="ts-kpi-highlight ts-tabular">
+              {tr(`缓存命中率 ${cacheHitPct}%`, `Cache Hit ${cacheHitPct}%`)}
+            </span>
           </div>
-          <div className="ts-stacked-bar" aria-label="Token 构成比例">
+          <div className="ts-stacked-bar" aria-label={tr('Token 构成比例', 'Token breakdown ratio')}>
             {inputPct > 0 && (
               <div
                 className="ts-bar-seg is-input"
@@ -181,15 +192,20 @@ export function StatsTab({
         {/* Card 3: Celestial Bodies */}
         <article className="ts-panel ts-kpi-card">
           <div className="ts-kpi-head">
-            <span className="ts-kpi-label">点亮天体总数</span>
-            <span className="ts-kpi-sub-inline">颗星体 · {summary.totalConversations} 个星座</span>
+            <span className="ts-kpi-label">{tr('点亮天体总数', 'Lit Celestial Bodies')}</span>
+            <span className="ts-kpi-sub-inline">
+              {tr(
+                `颗星体 · ${summary.totalConversations} 个星座`,
+                `${summary.totalRequests === 1 ? 'star' : 'stars'} · ${summary.totalConversations} ${summary.totalConversations === 1 ? 'constellation' : 'constellations'}`,
+              )}
+            </span>
           </div>
           <div className="ts-kpi-value-row">
             <strong className="ts-kpi-value ts-tabular">{summary.totalRequests}</strong>
           </div>
           <div className="ts-celestial-badges">
             {CELESTIAL_ORDER.map((type) => {
-              const meta = CELESTIAL_META[type];
+              const meta = celestialMeta[type];
               return (
                 <span key={type} className="ts-celestial-pill" title={meta.description}>
                   <CelestialEmblem type={type} color={meta.accent} size={13} />
@@ -204,17 +220,25 @@ export function StatsTab({
         {/* Card 4: Activity Cadence */}
         <article className="ts-panel ts-kpi-card">
           <div className="ts-kpi-head">
-            <span className="ts-kpi-label">活跃节奏</span>
+            <span className="ts-kpi-label">{tr('活跃节奏', 'Activity Cadence')}</span>
             <span className="ts-kpi-highlight ts-tabular">
-              最长连续 {summary.longestStreak} 天
+              {tr(
+                `最长连续 ${summary.longestStreak} 天`,
+                `Longest streak ${summary.longestStreak} ${summary.longestStreak === 1 ? 'day' : 'days'}`,
+              )}
             </span>
           </div>
           <div className="ts-kpi-value-row">
             <strong className="ts-kpi-value ts-tabular">{summary.totalActiveDays}</strong>
-            <span className="ts-kpi-unit">活跃天</span>
+            <span className="ts-kpi-unit">
+              {tr('活跃天', summary.totalActiveDays === 1 ? 'active day' : 'active days')}
+            </span>
           </div>
           <div className="ts-kpi-sub ts-tabular">
-            最近活跃：{formatLatestTimestamp(summary.latestStartedAt)}
+            {tr(
+              `最近活跃：${formatLatestTimestamp(summary.latestStartedAt, locale)}`,
+              `Latest active: ${formatLatestTimestamp(summary.latestStartedAt, locale)}`,
+            )}
           </div>
         </article>
       </section>
@@ -241,19 +265,25 @@ export function StatsTab({
       />
 
       {/* Collapsible Diagnostics Footer */}
-      <footer className="ts-panel ts-diagnostics" aria-label="数据源状态与扫描诊断">
+      <footer className="ts-panel ts-diagnostics" aria-label={tr('数据源状态与扫描诊断', 'Data source status and scan diagnostics')}>
         <div className="ts-diagnostics-bar">
           <div className="ts-diagnostics-summary">
-            <span className="ts-diag-chip">只读本地扫描</span>
+            <span className="ts-diag-chip">{tr('只读本地扫描', 'Read-only local scan')}</span>
             <span className="ts-diag-path" title={scannedDirs}>
               {scannedDirs}
             </span>
             <span className="ts-diag-meta ts-tabular">
-              已解析 {parsedCount} 次对话 · 耗时 {Math.round(scanDurationMs)} ms
+              {tr(
+                `已解析 ${parsedCount} 次对话 · 耗时 ${Math.round(scanDurationMs)} ms`,
+                `Parsed ${parsedCount} ${parsedCount === 1 ? 'conversation' : 'conversations'} · ${Math.round(scanDurationMs)} ms`,
+              )}
             </span>
             {totalWarnings > 0 && (
               <span className="ts-diag-warn-badge ts-tabular">
-                {totalWarnings} 条提醒
+                {tr(
+                  `${totalWarnings} 条提醒`,
+                  `${totalWarnings} ${totalWarnings === 1 ? 'warning' : 'warnings'}`,
+                )}
               </span>
             )}
           </div>
@@ -263,14 +293,16 @@ export function StatsTab({
             aria-expanded={diagnosticsOpen}
             onClick={() => setDiagnosticsOpen((v) => !v)}
           >
-            {diagnosticsOpen ? '收起诊断' : '展开诊断'}
+            {diagnosticsOpen ? tr('收起诊断', 'Hide Diagnostics') : tr('展开诊断', 'Show Diagnostics')}
           </button>
         </div>
 
         {diagnosticsOpen && (
           <div className="ts-diagnostics-details">
             {sources.length === 0 ? (
-              <div className="ts-diag-empty">尚未接收到数据源扫描报告。</div>
+              <div className="ts-diag-empty">
+                {tr('尚未接收到数据源扫描报告。', 'No data source scan reports received yet.')}
+              </div>
             ) : (
               sources.map((src) => (
                 <div key={`${src.source}:${src.directory}`} className="ts-diag-source">
@@ -278,8 +310,9 @@ export function StatsTab({
                     <strong>{sourceLabel(src.source)}</strong>
                     <code className="ts-diag-code">{src.directory}</code>
                     <span className="ts-tabular">
-                      状态: {src.exists ? '存在' : '目录不存在'} · 扫描 {src.scanned_files} · 解析{' '}
-                      {src.parsed_conversations} · 跳过 {src.skipped_files}
+                      {isZh
+                        ? `状态: ${src.exists ? '存在' : '目录不存在'} · 扫描 ${src.scanned_files} · 解析 ${src.parsed_conversations} · 跳过 ${src.skipped_files}`
+                        : `Status: ${src.exists ? 'Found' : 'Directory missing'} · Scanned ${src.scanned_files} · Parsed ${src.parsed_conversations} · Skipped ${src.skipped_files}`}
                     </span>
                   </div>
                   {src.warnings.length > 0 && (

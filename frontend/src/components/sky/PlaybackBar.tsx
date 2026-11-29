@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import { useI18n } from '../../i18n';
 
 export type PlaybackSpeed = 1 | 2 | 5;
 
@@ -61,6 +62,7 @@ export function PlaybackBar({
   onScrub,
   onExitReset,
 }: PlaybackBarProps) {
+  const { tr } = useI18n();
   const disabled = totalCount === 0;
   const displayCount = isActive ? visibleCount : totalCount;
 
@@ -68,14 +70,15 @@ export function PlaybackBar({
     <div
       className="ts-playback-bar"
       role="region"
-      aria-label="星空演化回放控制"
+      aria-label={tr('星空演化回放控制', 'Starfield timeline playback controls')}
       style={BAR_STYLE}
     >
       <button
         type="button"
         onClick={onTogglePlay}
         disabled={disabled}
-        aria-label={isPlaying ? '暂停回放' : '播放演化'}
+        aria-label={isPlaying ? tr('暂停回放', 'Pause Timeline') : tr('播放演化', 'Play Timeline')}
+        title={isPlaying ? tr('暂停演化', 'Pause Timeline') : tr('播放演化', 'Play Timeline')}
         style={{
           ...PILL_BTN_STYLE,
           background: isPlaying ? 'rgba(98, 152, 245, 0.32)' : PILL_BTN_STYLE.background,
@@ -84,14 +87,15 @@ export function PlaybackBar({
         }}
       >
         <span aria-hidden="true">{isPlaying ? '❚❚' : '▶'}</span>
-        <span>{isPlaying ? '暂停' : '播放'}</span>
+        <span>{isPlaying ? tr('暂停', 'Pause') : tr('播放', 'Play')}</span>
       </button>
 
       <button
         type="button"
         onClick={onCycleSpeed}
         disabled={disabled}
-        aria-label={`切换回放倍速（当前 ${speed}x）`}
+        aria-label={tr(`切换回放倍速（当前 ${speed}x）`, `Cycle playback speed (${speed}x)`)}
+        title={tr(`切换回放倍速（当前 ${speed}x）`, `Cycle playback speed (${speed}x)`)}
         style={{
           ...PILL_BTN_STYLE,
           minWidth: '42px',
@@ -110,7 +114,7 @@ export function PlaybackBar({
         step={1}
         value={disabled ? 0 : displayCount}
         disabled={disabled}
-        aria-label="时间轴回放进度"
+        aria-label={tr('时间轴回放进度', 'Timeline playback progress')}
         onChange={(e) => onScrub(Number(e.target.value))}
         style={{
           width: '130px',
@@ -145,14 +149,15 @@ export function PlaybackBar({
         <button
           type="button"
           onClick={onExitReset}
-          aria-label="退出并重置回放"
+          aria-label={tr('退出并重置回放', 'Exit and reset playback')}
+          title={tr('退出并重置回放', 'Exit and reset playback')}
           style={{
             ...PILL_BTN_STYLE,
             background: 'rgba(255, 255, 255, 0.06)',
             color: '#c7d8ff',
           }}
         >
-          退出回放
+          {tr('退出回放', 'Exit Playback')}
         </button>
       )}
     </div>

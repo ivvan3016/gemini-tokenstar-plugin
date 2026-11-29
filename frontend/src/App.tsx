@@ -10,6 +10,7 @@ import { TopBar, type ActiveTab } from './components/TopBar';
 import { UpdateModal } from './components/UpdateModal';
 import { SkyTab } from './components/sky/SkyTab';
 import { StatsTab } from './components/stats/StatsTab';
+import { tr as translateLive, useI18n } from './i18n';
 
 export interface AppProps {
   transportFactory?: () => Promise<DataTransport>;
@@ -34,6 +35,7 @@ export function App({
   transportFactory = () => createTransport(),
   pollIntervalMs = DEFAULT_POLL_INTERVAL_MS,
 }: AppProps) {
+  const { tr } = useI18n();
   const [data, setData] = useState<SkyDataResponse | null>(null);
   const [lastUpdatedAt, setLastUpdatedAt] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -121,7 +123,10 @@ export function App({
         applySkyResponse(initial);
       } catch (err) {
         if (disposed) return;
-        const msg = err instanceof Error ? err.message : '加载本地星图数据失败';
+        const msg =
+          err instanceof Error
+            ? err.message
+            : translateLive('加载本地星图数据失败', 'Failed to load local star map data');
         setError(msg);
       } finally {
         if (!disposed) {
@@ -154,8 +159,14 @@ export function App({
               applySkyResponse(next);
               showToast(
                 added > 0
-                  ? `✦ 发现 ${added} 个新对话，星空已点亮`
-                  : '✦ 对话星图已同步更新，星空已点亮',
+                  ? translateLive(
+                      `✦ 发现 ${added} 个新对话，星空已点亮`,
+                      `✦ Discovered ${added} new ${added === 1 ? 'conversation' : 'conversations'} — sky illuminated`,
+                    )
+                  : translateLive(
+                      '✦ 对话星图已同步更新，星空已点亮',
+                      '✦ Star map synced and updated — sky illuminated',
+                    ),
               );
             }
           })
@@ -192,16 +203,16 @@ export function App({
       const next = await transport.refresh();
       applySkyResponse(next);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : '刷新数据失败';
+      const msg = err instanceof Error ? err.message : tr('刷新数据失败', 'Failed to refresh data');
       if (dataRef.current) {
-        showToast(`刷新失败：${msg}`);
+        showToast(tr(`刷新失败：${msg}`, `Refresh failed: ${msg}`));
       } else {
         setError(msg);
       }
     } finally {
       setIsRefreshing(false);
     }
-  }, [isRefreshing, loading, applySkyResponse, ensureTransport, showToast]);
+  }, [isRefreshing, loading, applySkyResponse, ensureTransport, showToast, tr]);
 
   const handleTogglePrivacy = useCallback(() => {
     setPrivacyMode((prev) => !prev);
@@ -250,7 +261,9 @@ export function App({
     try {
       const transport = await ensureTransport();
       if (!transport.checkUpdate) {
-        setUpdateError('当前运行模式不支持在线检查更新。');
+        setUpdateError(
+          tr('当前运行模式不支持在线检查更新。', 'Update checks are not supported in the current mode.'),
+        );
         return;
       }
       const res = await transport.checkUpdate();
@@ -259,11 +272,13 @@ export function App({
         setUpdateError(res.error);
       }
     } catch (err) {
-      setUpdateError(err instanceof Error ? err.message : '检查更新失败');
+      setUpdateError(
+        err instanceof Error ? err.message : tr('检查更新失败', 'Failed to check for updates'),
+      );
     } finally {
       setIsCheckingUpdate(false);
     }
-  }, [isCheckingUpdate, isApplyingUpdate, ensureTransport]);
+  }, [isCheckingUpdate, isApplyingUpdate, ensureTransport, tr]);
 
   const handleOpenUpdateModal = useCallback(() => {
     setUpdateModalOpen(true);
@@ -286,17 +301,26 @@ export function App({
       try {
         const transport = await ensureTransport();
         if (!transport.applyUpdate) {
-          throw new Error('当前运行环境不支持插件内自动更新。');
+          throw new Error(
+            tr(
+              '当前运行环境不支持插件内自动更新。',
+              'In-plugin auto-update is not supported in the current environment.',
+            ),
+          );
         }
         const res = await transport.applyUpdate(tag);
         setUpdateApplyResult(res);
       } catch (err) {
-        setUpdateError(err instanceof Error ? err.message : '下载或安装更新失败');
+        setUpdateError(
+          err instanceof Error
+            ? err.message
+            : tr('下载或安装更新失败', 'Failed to download or install update'),
+        );
       } finally {
         setIsApplyingUpdate(false);
       }
     },
-    [isApplyingUpdate, ensureTransport],
+    [isApplyingUpdate, ensureTransport, tr],
   );
 
   const handleOpenExternalUrl = useCallback(async (url: string) => {
@@ -352,7 +376,7 @@ export function App({
           <button
             type="button"
             className="ts-icon-close"
-            aria-label="关闭提示"
+            aria-label={tr('关闭提示', 'Dismiss notification')}
             onClick={dismissToast}
           >
             ×
@@ -367,21 +391,26 @@ export function App({
           <div className="ts-status-overlay">
             <div className="ts-panel ts-status-card">
               <div className="ts-status-emblem" aria-hidden="true">✦</div>
-              <h2>正在观测本地对话星图…</h2>
-              <p>正在以只读方式扫描并汇聚您的 Gemini 对话记录。</p>
+              <h2>{tr('正在观测本地对话星图…', 'Observing local conversation sky…')}</h2>
+              <p>
+                {tr(
+                  '正在以只读方式扫描并汇聚您的 Gemini 对话记录。',
+                  'Scanning and aggregating your Gemini conversation logs in read-only mode.',
+                )}
+              </p>
             </div>
           </div>
         ) : error && !data ? (
           <div className="ts-status-overlay">
             <div className="ts-panel ts-status-card is-error">
-              <h2>星图加载受阻</h2>
+              <h2>{tr('星图加载受阻', 'Unable to load star map')}</h2>
               <p>{error}</p>
               <button
                 type="button"
                 className="ts-accent-btn"
                 onClick={() => void handleRefresh()}
               >
-                重试加载
+                {tr('重试加载', 'Retry')}
               </button>
             </div>
           </div>

@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import type { CelestialType, TokenMode } from '../../types/sky';
+import { getCurrentLocale, useI18n, type Locale } from '../../i18n';
 import { getDisplayTitle } from '../../logic/filters';
 import { effectiveTokens } from '../../logic/metrics';
 import { getModelSpectralColor, type StarNode, type SubagentCluster } from '../../logic/starLayout';
@@ -7,8 +8,11 @@ import { getModelSpectralColor, type StarNode, type SubagentCluster } from '../.
 export interface CelestialMeta {
   type: CelestialType;
   label: string;
-  description: string;
+  englishLabel: string;
+  color: string;
   accent: string;
+  ruleSummary: string;
+  description: string;
 }
 
 export const CELESTIAL_ORDER: CelestialType[] = [
@@ -19,46 +23,126 @@ export const CELESTIAL_ORDER: CelestialType[] = [
   'comet',
 ];
 
-export const CELESTIAL_META: Record<CelestialType, CelestialMeta> = {
+const CELESTIAL_META_ZH: Record<CelestialType, CelestialMeta> = {
   star: {
     type: 'star',
     label: '恒星',
-    description: '常规深度响应',
+    englishLabel: 'Star',
+    color: '#ffd89b',
     accent: '#ffd89b',
+    ruleSummary: '常规多轮对话或深度推理',
+    description: '常规深度响应',
   },
   black_hole: {
     type: 'black_hole',
     label: '黑洞',
-    description: '异常中断或错误响应',
+    englishLabel: 'Black Hole',
+    color: '#d97f6c',
     accent: '#d97f6c',
+    ruleSummary: '异常终止或错误步骤 >= 30%',
+    description: '异常中断或错误响应',
   },
   binary: {
     type: 'binary',
     label: '双星',
-    description: '触发子代理协同探索',
+    englishLabel: 'Binary Star',
+    color: '#a8ceff',
     accent: '#a8ceff',
+    ruleSummary: '触发 >= 1 个子代理协作',
+    description: '触发子代理协同探索',
   },
   pulsar: {
     type: 'pulsar',
     label: '脉冲星',
-    description: '高频工具调用任务',
+    englishLabel: 'Pulsar',
+    color: '#b6e5e8',
     accent: '#b6e5e8',
+    ruleSummary: '高频并行或累计工具调用',
+    description: '高频工具调用任务',
   },
   comet: {
     type: 'comet',
     label: '彗星',
-    description: '轻量快问快答',
+    englishLabel: 'Comet',
+    color: '#e6f0ff',
     accent: '#e6f0ff',
+    ruleSummary: '轻量短轮次、少工具且低 Token',
+    description: '轻量快问快答',
   },
 };
+
+const CELESTIAL_META_EN: Record<CelestialType, CelestialMeta> = {
+  star: {
+    type: 'star',
+    label: 'Star',
+    englishLabel: 'Star',
+    color: '#ffd89b',
+    accent: '#ffd89b',
+    ruleSummary: 'Standard multi-turn or deep reasoning',
+    description: 'Standard deep response',
+  },
+  black_hole: {
+    type: 'black_hole',
+    label: 'Black Hole',
+    englishLabel: 'Black Hole',
+    color: '#d97f6c',
+    accent: '#d97f6c',
+    ruleSummary: 'Terminal error or >= 30% failed steps',
+    description: 'Interrupted or error response',
+  },
+  binary: {
+    type: 'binary',
+    label: 'Binary Star',
+    englishLabel: 'Binary Star',
+    color: '#a8ceff',
+    accent: '#a8ceff',
+    ruleSummary: 'Triggers >= 1 subagent collaboration',
+    description: 'Subagent collaborative exploration',
+  },
+  pulsar: {
+    type: 'pulsar',
+    label: 'Pulsar',
+    englishLabel: 'Pulsar',
+    color: '#b6e5e8',
+    accent: '#b6e5e8',
+    ruleSummary: 'High-frequency or parallel tool calls',
+    description: 'High-frequency tool-calling task',
+  },
+  comet: {
+    type: 'comet',
+    label: 'Comet',
+    englishLabel: 'Comet',
+    color: '#e6f0ff',
+    accent: '#e6f0ff',
+    ruleSummary: 'Low turns, minimal tools, and low tokens',
+    description: 'Lightweight quick Q&A',
+  },
+};
+
+export const CELESTIAL_META: Record<CelestialType, CelestialMeta> = CELESTIAL_META_ZH;
+
+/** Return localized metadata for all 5 celestial body classifications. */
+export function getCelestialMeta(
+  locale: Locale = getCurrentLocale(),
+): Record<CelestialType, CelestialMeta> {
+  return locale === 'zh' ? CELESTIAL_META_ZH : CELESTIAL_META_EN;
+}
 
 export function formatTokenCount(tokens: number): string {
   if (!Number.isFinite(tokens)) return '0';
   return Math.max(0, Math.round(tokens)).toLocaleString('en-US');
 }
 
-export function formatCompactTokens(tokens: number): string {
+export function formatCompactTokens(
+  tokens: number,
+  locale: Locale = getCurrentLocale(),
+): string {
   if (!Number.isFinite(tokens) || tokens <= 0) return '0';
+  if (locale === 'en') {
+    if (tokens >= 1_000_000) return `${(tokens / 1_000_000).toFixed(2)}M`;
+    if (tokens >= 1_000) return `${(tokens / 1_000).toFixed(1)}K`;
+    return String(Math.round(tokens));
+  }
   if (tokens >= 1_000_000) return `${(tokens / 1_000_000).toFixed(2)}M`;
   if (tokens >= 1_000) return `${(tokens / 1_000).toFixed(1)}K`;
   return String(Math.round(tokens));
@@ -78,10 +162,15 @@ function formatLocalTimestamp(iso: string): { date: string; time: string } | nul
   };
 }
 
-export function formatDateTimeRange(startedAt: string, endedAt: string): string {
+export function formatDateTimeRange(
+  startedAt: string,
+  endedAt: string,
+  locale: Locale = getCurrentLocale(),
+): string {
   const start = formatLocalTimestamp(startedAt);
   const end = formatLocalTimestamp(endedAt);
-  if (!start && !end) return startedAt || endedAt || '—';
+  const emptyFallback = locale === 'zh' ? '—' : '—';
+  if (!start && !end) return startedAt || endedAt || emptyFallback;
   if (start && !end) return `${start.date} ${start.time}`;
   if (!start && end) return `${end.date} ${end.time}`;
   if (start && end) {
@@ -93,7 +182,103 @@ export function formatDateTimeRange(startedAt: string, endedAt: string): string 
     }
     return `${start.date} ${start.time} – ${end.date} ${end.time}`;
   }
-  return '—';
+  return emptyFallback;
+}
+
+/** Resolve conversation title with privacy masking and English orphan-subagent fallback. */
+export function resolveDisplayTitle(
+  star: StarNode['star'],
+  convIndex: number,
+  privacyMode: boolean,
+  locale: Locale = getCurrentLocale(),
+): string {
+  const rawTitle = getDisplayTitle(star, convIndex, privacyMode, locale);
+  if (
+    !privacyMode &&
+    locale === 'en' &&
+    star.is_orphan_subagent &&
+    rawTitle.startsWith('子代理任务 ')
+  ) {
+    return `Subagent Task ${rawTitle.slice('子代理任务 '.length)}`;
+  }
+  return rawTitle;
+}
+
+const EXACT_REASON_TRANSLATIONS_EN: Record<string, string> = {
+  '子代理轻量步骤': 'Lightweight subagent step',
+  '轻快单步响应': 'Fast single-step response',
+  '子代理推理步骤': 'Subagent reasoning step',
+  '常规模型请求': 'Standard model request',
+  '常规深度响应': 'Standard deep response',
+  '异常中断或错误响应': 'Interrupted or error response',
+  '触发子代理协同探索': 'Subagent collaborative exploration',
+  '高频工具调用任务': 'High-frequency tool-calling task',
+  '轻量快问快答': 'Lightweight quick Q&A',
+  '常规深度对话': 'Standard deep conversation',
+  '标准模型响应': 'Standard model response',
+  '轻量请求': 'Lightweight request',
+  '模型调用异常': 'Model request error',
+  '派发子代理': 'Dispatched subagent',
+  '子代理请求': 'Subagent request',
+  '子代理异常': 'Subagent error',
+};
+
+function localizeCelestialReason(
+  reason: string | null | undefined,
+  fallbackDescription: string,
+  locale: Locale,
+): string {
+  const raw = (reason ?? '').trim();
+  if (!raw) return fallbackDescription;
+  if (locale === 'zh') return raw;
+
+  const exact = EXACT_REASON_TRANSLATIONS_EN[raw];
+  if (exact) return exact;
+
+  let m = raw.match(/^结束状态异常\s*\((.+)\)$/);
+  if (m) return `Ended with error (${m[1]})`;
+
+  m = raw.match(/^(\d+)\/(\d+)\s*个响应步骤异常$/);
+  if (m) return `${m[1]}/${m[2]} response steps failed`;
+
+  m = raw.match(/^调用了\s*(\d+)\s*次子代理协作$/);
+  if (m) {
+    const count = Number(m[1]);
+    return `Invoked ${m[1]} subagent ${count === 1 ? 'collaboration' : 'collaborations'}`;
+  }
+
+  m = raw.match(/^高频工具调用（累计\s*(\d+)\s*次）$/);
+  if (m) return `High-frequency tool calls (${m[1]} total)`;
+
+  m = raw.match(/^轻量快问快答（(\d+)\s*轮对话）$/);
+  if (m) {
+    const turns = Number(m[1]);
+    return `Lightweight Q&A (${m[1]} ${turns === 1 ? 'turn' : 'turns'})`;
+  }
+
+  m = raw.match(/^常规深度对话（(\d+)\s*轮交互）$/);
+  if (m) {
+    const turns = Number(m[1]);
+    return `Standard deep conversation (${m[1]} ${turns === 1 ? 'turn' : 'turns'})`;
+  }
+
+  m = raw.match(/^请求异常中断\s*\((.+)\)$/);
+  if (m) return `Request interrupted (${m[1]})`;
+
+  m = raw.match(/^本步(?:协同)?派发\s*(\d+)\s*个子代理$/);
+  if (m) {
+    const count = Number(m[1]);
+    return `Dispatched ${m[1]} ${count === 1 ? 'subagent' : 'subagents'} in this step`;
+  }
+
+  m = raw.match(/^高频并行工具调用（本步\s*(\d+)\s*次）$/);
+  if (m) return `High-frequency parallel tool calls (${m[1]} in step)`;
+
+  // Avoid leaking untranslated Chinese strings in English mode.
+  if (/[\u4e00-\u9fff]/.test(raw)) {
+    return fallbackDescription;
+  }
+  return raw;
 }
 
 export function CelestialEmblem({
@@ -257,11 +442,13 @@ export function DetailDrawer({
   onClose,
   onJumpToStats,
 }: DetailDrawerProps) {
+  const { locale, tr } = useI18n();
   const { request, star } = node;
-  const meta = CELESTIAL_META[request.celestial_type];
+  const meta = getCelestialMeta(locale)[request.celestial_type];
   const nodeColor = node.color || getModelSpectralColor(request.model || star.primary_model);
-  const displayTitle = getDisplayTitle(star, node.convIndex, privacyMode);
+  const displayTitle = resolveDisplayTitle(star, node.convIndex, privacyMode, locale);
   const convActiveTokens = effectiveTokens(star, tokenMode);
+  const reasonText = localizeCelestialReason(request.celestial_reason, meta.description, locale);
 
   const rawTotal = request.input_tokens + request.cache_read_tokens + request.output_tokens;
   const denom = rawTotal > 0 ? rawTotal : 1;
@@ -286,7 +473,7 @@ export function DetailDrawer({
   return (
     <aside
       className="ts-detail-drawer"
-      aria-label="星体详情抽屉"
+      aria-label={tr('星体详情抽屉', 'Star detail drawer')}
       style={DRAWER_STYLE}
     >
       {/* Header */}
@@ -341,7 +528,10 @@ export function DetailDrawer({
                 fontVariantNumeric: 'tabular-nums',
               }}
             >
-              第 {node.requestIndexInConv + 1} / {node.convRequestCount} 次请求
+              {tr(
+                `第 ${node.requestIndexInConv + 1} / ${node.convRequestCount} 次请求`,
+                `Request ${node.requestIndexInConv + 1} / ${node.convRequestCount}`,
+              )}
             </span>
             {request.is_subagent && (
               <span
@@ -353,7 +543,7 @@ export function DetailDrawer({
                   color: '#b8d7ff',
                 }}
               >
-                {request.subagent_role || '子代理'}
+                {request.subagent_role || tr('子代理', 'Subagent')}
               </span>
             )}
             {request.is_subagent &&
@@ -365,7 +555,7 @@ export function DetailDrawer({
                   onClick={() => onToggleCluster(node.subagentClusterId!)}
                   style={CLUSTER_ACTION_BTN_STYLE}
                 >
-                  收起为伴星团
+                  {tr('收起为伴星团', 'Collapse Cluster')}
                 </button>
               )}
             {star.is_orphan_subagent && (
@@ -378,7 +568,7 @@ export function DetailDrawer({
                   color: '#ffd79a',
                 }}
               >
-                孤儿子代理
+                {tr('孤儿子代理', 'Orphan Subagent')}
               </span>
             )}
           </div>
@@ -395,14 +585,15 @@ export function DetailDrawer({
             {displayTitle}
           </h3>
           <div style={{ fontSize: '11.5px', color: 'rgba(186, 206, 240, 0.76)' }}>
-            请求时间：{formatDateTimeRange(request.created_at, request.created_at)}
+            {tr('请求时间：', 'Requested: ')}
+            {formatDateTimeRange(request.created_at, request.created_at, locale)}
           </div>
         </div>
 
         <button
           type="button"
           onClick={onClose}
-          aria-label="关闭详情"
+          aria-label={tr('关闭详情', 'Close details')}
           style={{
             background: 'rgba(255, 255, 255, 0.05)',
             border: '1px solid rgba(164, 196, 255, 0.15)',
@@ -440,7 +631,8 @@ export function DetailDrawer({
             padding: '7px 10px',
           }}
         >
-          星体归类：{request.celestial_reason || meta.description}
+          {tr('星体归类：', 'Classification: ')}
+          {reasonText}
         </div>
 
         {/* Single-Request Token Breakdown */}
@@ -454,7 +646,9 @@ export function DetailDrawer({
             }}
           >
             <span style={{ fontSize: '12px', color: 'rgba(196, 214, 246, 0.8)' }}>
-              {tokenMode === 'total' ? '本步请求（含缓存）' : '本步请求（仅新增）'}
+              {tokenMode === 'total'
+                ? tr('本步请求（含缓存）', 'This Request (With Cache)')
+                : tr('本步请求（仅新增）', 'This Request (New Only)')}
             </span>
             <span style={{ fontSize: '16px', fontWeight: 700, color: '#ffffff' }}>
               {formatTokenCount(node.effectiveTokens)}
@@ -462,7 +656,7 @@ export function DetailDrawer({
           </div>
 
           <div
-            aria-label="Token 构成比例条"
+            aria-label={tr('Token 构成比例条', 'Token breakdown bar')}
             style={{
               height: '8px',
               borderRadius: '999px',
@@ -534,7 +728,9 @@ export function DetailDrawer({
           }}
         >
           <div style={SECTION_CARD_STYLE}>
-            <div style={{ fontSize: '11px', color: 'rgba(184, 206, 244, 0.68)' }}>响应模型</div>
+            <div style={{ fontSize: '11px', color: 'rgba(184, 206, 244, 0.68)' }}>
+              {tr('响应模型', 'Model')}
+            </div>
             <div
               style={{
                 fontWeight: 600,
@@ -562,19 +758,30 @@ export function DetailDrawer({
             </div>
           </div>
           <div style={SECTION_CARD_STYLE}>
-            <div style={{ fontSize: '11px', color: 'rgba(184, 206, 244, 0.68)' }}>所属轮次</div>
+            <div style={{ fontSize: '11px', color: 'rgba(184, 206, 244, 0.68)' }}>
+              {tr('所属轮次', 'Turn')}
+            </div>
             <div style={{ fontWeight: 600, marginTop: '2px' }}>
-              {request.turn_index > 0 ? `第 ${request.turn_index} 轮` : '模型响应'}
+              {request.turn_index > 0
+                ? tr(`第 ${request.turn_index} 轮`, `Turn ${request.turn_index}`)
+                : tr('模型响应', 'Model Step')}
             </div>
           </div>
           <div style={SECTION_CARD_STYLE}>
-            <div style={{ fontSize: '11px', color: 'rgba(184, 206, 244, 0.68)' }}>本步工具 / 子代理</div>
+            <div style={{ fontSize: '11px', color: 'rgba(184, 206, 244, 0.68)' }}>
+              {tr('本步工具 / 子代理', 'Tools / Subagents')}
+            </div>
             <div style={{ fontWeight: 600, marginTop: '2px' }}>
-              {request.tool_calls_count} 工具 · {request.subagent_calls_count} 子代理
+              {tr(
+                `${request.tool_calls_count} 工具 · ${request.subagent_calls_count} 子代理`,
+                `${request.tool_calls_count} ${request.tool_calls_count === 1 ? 'tool' : 'tools'} · ${request.subagent_calls_count} ${request.subagent_calls_count === 1 ? 'subagent' : 'subagents'}`,
+              )}
             </div>
           </div>
           <div style={SECTION_CARD_STYLE}>
-            <div style={{ fontSize: '11px', color: 'rgba(184, 206, 244, 0.68)' }}>请求状态</div>
+            <div style={{ fontSize: '11px', color: 'rgba(184, 206, 244, 0.68)' }}>
+              {tr('请求状态', 'Status')}
+            </div>
             <div style={{ fontWeight: 600, marginTop: '2px' }}>{request.status || 'UNKNOWN'}</div>
           </div>
         </div>
@@ -591,14 +798,18 @@ export function DetailDrawer({
             }}
           >
             <span style={{ fontSize: '12px', fontWeight: 600, color: '#dce8ff' }}>
-              所属对话星座总览
+              {tr('所属对话星座总览', 'Conversation Constellation')}
             </span>
             <span style={{ fontSize: '12.5px', fontWeight: 700, color: '#edf4ff' }}>
               {formatTokenCount(convActiveTokens)}
             </span>
           </div>
           <div style={{ fontSize: '11px', color: 'rgba(184, 206, 244, 0.72)', marginBottom: '7px' }}>
-            {formatDateTimeRange(star.started_at, star.ended_at)} · {star.user_turns} 轮对话 · {node.convRequestCount} 颗星体
+            {formatDateTimeRange(star.started_at, star.ended_at, locale)} ·{' '}
+            {tr(
+              `${star.user_turns} 轮对话 · ${node.convRequestCount} 颗星体`,
+              `${star.user_turns} ${star.user_turns === 1 ? 'turn' : 'turns'} · ${node.convRequestCount} ${node.convRequestCount === 1 ? 'star' : 'stars'}`,
+            )}
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', paddingTop: '6px', borderTop: '1px solid rgba(154, 184, 255, 0.09)' }}>
             {modelItems.map((m) => {
@@ -639,7 +850,10 @@ export function DetailDrawer({
                     </span>
                   </div>
                   <span style={{ color: 'rgba(196, 214, 246, 0.78)', flexShrink: 0 }}>
-                    {m.steps} 步 · {formatTokenCount(mTokens)}
+                    {tr(
+                      `${m.steps} 步 · ${formatTokenCount(mTokens)}`,
+                      `${m.steps} ${m.steps === 1 ? 'step' : 'steps'} · ${formatTokenCount(mTokens)}`,
+                    )}
                   </span>
                 </div>
               );
@@ -651,14 +865,14 @@ export function DetailDrawer({
         {star.subagents.length > 0 && (
           <div style={SECTION_CARD_STYLE}>
             <div style={{ fontSize: '12px', fontWeight: 600, marginBottom: '7px', color: '#dce8ff' }}>
-              伴星（子代理）消耗明细
+              {tr('伴星（子代理）消耗明细', 'Companion Subagents Breakdown')}
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
               {star.subagents.map((sub) => {
                 const subColor = getModelSpectralColor(sub.primary_model);
                 const subTokens =
                   tokenMode === 'total' ? sub.total_tokens : sub.non_cache_tokens;
-                const roleLabel = sub.role || sub.type_name || '子代理';
+                const roleLabel = sub.role || sub.type_name || tr('子代理', 'Subagent');
                 const cluster = clusters?.find(
                   (c) => c.conversationId === star.id && c.sessionId === sub.id,
                 );
@@ -712,7 +926,10 @@ export function DetailDrawer({
                           fontVariantNumeric: 'tabular-nums',
                         }}
                       >
-                        {stepCount} 步 · {formatTokenCount(subTokens)}
+                        {tr(
+                          `${stepCount} 步 · ${formatTokenCount(subTokens)}`,
+                          `${stepCount} ${stepCount === 1 ? 'step' : 'steps'} · ${formatTokenCount(subTokens)}`,
+                        )}
                       </span>
                       {cluster && !isExpanded && (onFocusCluster || onToggleCluster) && (
                         <button
@@ -726,7 +943,7 @@ export function DetailDrawer({
                           }}
                           style={CLUSTER_ACTION_BTN_STYLE}
                         >
-                          展开轨迹
+                          {tr('展开轨迹', 'Expand Orbit')}
                         </button>
                       )}
                       {cluster && isExpanded && !expandAllSubagents && onToggleCluster && (
@@ -739,7 +956,7 @@ export function DetailDrawer({
                             borderColor: 'rgba(164, 194, 248, 0.24)',
                           }}
                         >
-                          收起星团
+                          {tr('收起星团', 'Collapse')}
                         </button>
                       )}
                     </div>
@@ -774,7 +991,7 @@ export function DetailDrawer({
             cursor: 'pointer',
           }}
         >
-          在统计列表中查看该对话
+          {tr('在统计列表中查看该对话', 'View in Stats List')}
         </button>
       </div>
     </aside>

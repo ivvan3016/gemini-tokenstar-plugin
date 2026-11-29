@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, type CSSProperties } from 'react';
 import type { CelestialType, TokenMode } from '../../types/sky';
+import { getCurrentLocale, tr, useLocale, type Locale } from '../../i18n';
 import {
   buildConstellationSegments,
   type ConstellationSegment,
@@ -50,6 +51,7 @@ export interface SkyExportOptions {
   expandedClusterIds?: Set<string>;
   expandAllSubagents?: boolean;
   skipDownload?: boolean;
+  locale?: Locale;
 }
 
 export interface SkyExportResult {
@@ -1059,6 +1061,7 @@ function drawActiveConversationCaptions(
   height: number,
   activeConvIds: Set<string>,
   privacyMode: boolean,
+  locale: Locale = getCurrentLocale(),
 ): void {
   if (activeConvIds.size === 0) return;
   ctx.save();
@@ -1082,7 +1085,7 @@ function drawActiveConversationCaptions(
     const labelX = clamp(anchorTop.x, 90, width - 90);
     const labelY = clamp(anchorTop.y, 70, height - 48);
 
-    const label = getDisplayTitle(sampleNode.star, sampleNode.convIndex, privacyMode);
+    const label = getDisplayTitle(sampleNode.star, sampleNode.convIndex, privacyMode, locale);
     const caption = label.length > 26 ? `${label.slice(0, 25)}…` : label;
 
     ctx.font = '500 11px system-ui, -apple-system, sans-serif';
@@ -1232,6 +1235,7 @@ function drawConstellationLayer(
   clusterById?: Map<string, SubagentCluster>,
   clusterAnimMap?: Map<string, number>,
   activeClusterIds?: Set<string>,
+  locale: Locale = getCurrentLocale(),
 ): void {
   const limit =
     typeof maxVisibleCount === 'number'
@@ -1422,6 +1426,7 @@ function drawConstellationLayer(
       height,
       activeConvIds,
       privacyMode,
+      locale,
     );
   }
 
@@ -1480,13 +1485,21 @@ function drawCommemorativeCardBadge(
   starCount: number,
   convCount: number,
   options: SkyExportOptions,
+  locale: Locale,
 ): void {
   const padX = 24;
   const boxH = 66;
   const boxY = Math.max(16, logicalHeight - boxH - 22);
-  const modeLabel = options.tokenMode === 'total' ? '含缓存总处理量' : '仅新增消耗';
+  const modeLabel =
+    options.tokenMode === 'total'
+      ? tr('含缓存总处理量', 'With Cache Total', locale)
+      : tr('仅新增消耗', 'New Tokens Only', locale);
   const line1 = `TokenStar · ${modeLabel}`;
-  const line2 = `${options.dateRange || '—'}  ·  ${starCount} 颗星体（${convCount} 个对话星座）  ·  ${formatExportTokens(options.totalTokens)} Tokens`;
+  const summaryPart =
+    locale === 'zh'
+      ? `${starCount} 颗星体（${convCount} 个对话星座）`
+      : `${starCount} ${starCount === 1 ? 'Star' : 'Stars'} (${convCount} ${convCount === 1 ? 'Constellation' : 'Constellations'})`;
+  const line2 = `${options.dateRange || '—'}  ·  ${summaryPart}  ·  ${formatExportTokens(options.totalTokens)} Tokens`;
 
   ctx.save();
   ctx.font = '600 13px sans-serif';
@@ -1560,6 +1573,7 @@ export function exportSkyPng(
   nodes: StarNode[],
   options: SkyExportOptions,
 ): SkyExportResult | null {
+  const locale = options.locale ?? getCurrentLocale();
   const logicalW = options.width > 0 ? options.width : 1280;
   const logicalH = options.height > 0 ? options.height : 720;
 
@@ -1728,7 +1742,7 @@ export function exportSkyPng(
   if (options.mode === 'card') {
     const convCount =
       options.conversationCount ?? new Set(nodes.map((n) => n.star.id)).size;
-    drawCommemorativeCardBadge(ctx, logicalW, logicalH, nodes.length, convCount, options);
+    drawCommemorativeCardBadge(ctx, logicalW, logicalH, nodes.length, convCount, options, locale);
   }
 
   const filename =
@@ -1800,6 +1814,7 @@ export function StarCanvas({
   onZoomOutCollapse,
   onResetView,
 }: StarCanvasProps) {
+  const locale = useLocale();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const glCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -1905,6 +1920,7 @@ export function StarCanvas({
     highlightDate,
     playbackVisibleCount,
     privacyMode,
+    locale,
     showGrid,
     showConstellations,
     showNebulae,
@@ -1936,6 +1952,7 @@ export function StarCanvas({
     highlightDate,
     playbackVisibleCount,
     privacyMode,
+    locale,
     showGrid,
     showConstellations,
     showNebulae,
@@ -2245,6 +2262,7 @@ export function StarCanvas({
           highlightDate: currHighlightDate,
           playbackVisibleCount: currPlaybackCount,
           privacyMode: currPrivacy,
+          locale: currLocale,
           showGrid: currShowGrid,
           showConstellations: currShowConstellations,
           showNebulae: currShowNebulae,
@@ -2493,6 +2511,7 @@ export function StarCanvas({
           currClusterById,
           clusterAnimRef.current,
           activeClusterIds,
+          currLocale,
         );
 
         if (currShowConstellations && currClusters.length > 0) {
@@ -2596,6 +2615,7 @@ export function StarCanvas({
             height,
             activeConvIds,
             currPrivacy,
+            currLocale,
           );
         }
 
@@ -2888,7 +2908,7 @@ export function StarCanvas({
               ? 'pointer'
               : 'grab',
         }}
-        aria-label="TokenStar 交互式星空画布"
+        aria-label={tr('TokenStar 交互式星空画布', 'TokenStar Interactive Starry-Sky Canvas', locale)}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}

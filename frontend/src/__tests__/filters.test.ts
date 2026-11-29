@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { resetHostLocale } from '../i18n';
 import type { ConversationStar, RequestStar, StarFilterState } from '../types/sky';
 import {
   filterConversations,
@@ -47,6 +48,16 @@ function makeStar(overrides: Partial<ConversationStar> = {}): ConversationStar {
 }
 
 describe('filters', () => {
+  beforeEach(() => {
+    vi.spyOn(window.navigator, 'language', 'get').mockReturnValue('zh-CN');
+    vi.spyOn(window.navigator, 'languages', 'get').mockReturnValue(['zh-CN']);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    resetHostLocale();
+  });
+
   it('masks titles with 1-based zero-padded numbering in privacyMode', () => {
     const star = makeStar();
     expect(getDisplayTitle(star, 0, false)).toBe('Secret Architecture Plan');
